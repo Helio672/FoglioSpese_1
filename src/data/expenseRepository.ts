@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
 
 import type { AppDatabase } from '@/src/db/types';
 import { notifyDbChanged } from '@/src/db/events';
@@ -109,6 +109,21 @@ export async function updateExpense(db: AppDatabase, id: string, input: ExpenseI
 export async function deleteExpense(db: AppDatabase, id: string): Promise<void> {
   await db.delete(expenses).where(eq(expenses.id, id));
   notifyDbChanged();
+}
+
+const DELETE_CHUNK_SIZE = 500;
+
+/** Elimina più Spese in una volta; restituisce quante ne ha rimosse. */
+export async function deleteExpenses(db: AppDatabase, ids: string[]): Promise<number> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) {
+    return 0;
+  }
+  for (let i = 0; i < unique.length; i += DELETE_CHUNK_SIZE) {
+    await db.delete(expenses).where(inArray(expenses.id, unique.slice(i, i + DELETE_CHUNK_SIZE)));
+  }
+  notifyDbChanged();
+  return unique.length;
 }
 
 export async function countExpensesForCategory(db: AppDatabase, categoryId: string): Promise<number> {
