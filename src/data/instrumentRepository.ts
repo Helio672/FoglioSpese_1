@@ -78,3 +78,10 @@ export async function updateInstrument(
     .where(eq(instruments.id, id));
   notifyDbChanged();
 }
+
+/** Salva (o cancella, se vuoto) il Simbolo con cui la Fonte prezzi riconosce lo Strumento. */
+export async function setPriceSymbol(db: AppDatabase, id: string, symbol: string | null): Promise<void> {
+  const value = symbol?.trim().toUpperCase() || null;
+  await db.update(instruments).set({ priceSymbol: value }).where(eq(instruments.id, id));
+  notifyDbChanged();
+}
