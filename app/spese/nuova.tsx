@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -43,6 +43,11 @@ export default function NuovaSpesaScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Pressable onPress={() => router.push('/spese/importa')} style={styles.importLink}>
+        <Text style={{ color: colors.accent, fontWeight: '600' }}>
+          Importa più spese da CSV (Google Sheets)
+        </Text>
+      </Pressable>
       <ExpenseForm
         categories={categories}
         subcategoriesByCategory={subcategoriesByCategory}
@@ -59,6 +64,11 @@ export default function NuovaSpesaScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  importLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
   },
   center: {
     flex: 1,

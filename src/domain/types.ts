@@ -1,5 +1,6 @@
 export type ExpenseFilter = {
-  month: 'current' | 'all';
+  /** 'current' = mese corrente, 'all' = tutte, oppure un mese specifico 'YYYY-MM'. */
+  month: 'current' | 'all' | (string & {});
   categoryId?: string;
   subcategoryId?: string;
 };

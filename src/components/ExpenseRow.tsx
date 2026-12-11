@@ -9,9 +9,12 @@ import type { ExpenseListItem } from '@/src/domain/types';
 type Props = {
   item: ExpenseListItem;
   onPress: () => void;
+  onLongPress?: () => void;
+  /** undefined = modalità normale; true/false = modalità selezione. */
+  selected?: boolean;
 };
 
-export function ExpenseRow({ item, onPress }: Props) {
+export function ExpenseRow({ item, onPress, onLongPress, selected }: Props) {
   const scheme = useColorScheme() ?? 'light';
   const colors = Colors[scheme];
   const when = parseLocalDateTime(item.occurredAt);
@@ -19,7 +22,31 @@ export function ExpenseRow({ item, onPress }: Props) {
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      onLongPress={onLongPress}
+      accessibilityRole={selected === undefined ? 'button' : 'checkbox'}
+      accessibilityState={selected === undefined ? undefined : { checked: selected }}
+      style={[
+        styles.row,
+        {
+          backgroundColor: colors.card,
+          borderColor: selected ? colors.accent : colors.border,
+          borderWidth: selected ? 2 : 1,
+        },
+      ]}
+    >
+      {selected !== undefined ? (
+        <View
+          style={[
+            styles.check,
+            {
+              borderColor: colors.accent,
+              backgroundColor: selected ? colors.accent : 'transparent',
+            },
+          ]}
+        >
+          {selected ? <Text style={styles.checkMark}>✓</Text> : null}
+        </View>
+      ) : null}
       <View style={styles.main}>
         <Text style={[styles.cat, { color: colors.text }]}>
           {item.categoryName} · {item.subcategoryName}
@@ -44,6 +71,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkMark: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
   },
   main: {
     flex: 1,
