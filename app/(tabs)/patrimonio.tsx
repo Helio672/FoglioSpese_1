@@ -19,7 +19,7 @@ import {
 import { refreshAndRecord, refreshIfNewDay, type RefreshResult } from '@/src/data/priceRefresh';
 import { priceSource } from '@/src/data/priceSource/instance';
 import { kvRefreshStore } from '@/src/data/refreshStore';
-import { formatDateIt } from '@/src/domain/datetime';
+import { formatDateIt, toLocalDateTimeString } from '@/src/domain/datetime';
 import { useAppDb } from '@/src/hooks/useAppDb';
 import { Chips } from '@/src/components/Chips';
 import { NetWorthChart } from '@/src/components/NetWorthChart';
@@ -58,10 +58,10 @@ export default function PatrimonioScreen() {
       running.current = true;
       setRefreshing(true);
       try {
-        const day = todayDateString();
+        const now = toLocalDateTimeString(new Date());
         const result: RefreshResult | null = force
-          ? await refreshAndRecord(db, priceSource, kvRefreshStore, day)
-          : await refreshIfNewDay(db, priceSource, kvRefreshStore, day);
+          ? await refreshAndRecord(db, priceSource, kvRefreshStore, now)
+          : await refreshIfNewDay(db, priceSource, kvRefreshStore, now);
         if (result) setWarnings(result.warnings);
         setLastRefresh(kvRefreshStore.getLastRefreshDate());
       } catch {
@@ -152,7 +152,7 @@ export default function PatrimonioScreen() {
       ) : null}
       <Text style={[styles.detail, { color: colors.muted }]}>
         {lastRefresh
-          ? `Quotazioni aggiornate il ${formatDateIt(lastRefresh)}`
+          ? `Quotazioni aggiornate il ${formatDateIt(lastRefresh)}${lastRefresh.includes('T') ? ` alle ${lastRefresh.slice(11, 16)}` : ''}`
           : 'Quotazioni non ancora aggiornate automaticamente'}
       </Text>
       {loading ? <ActivityIndicator color={colors.accent} style={styles.loader} /> : null}

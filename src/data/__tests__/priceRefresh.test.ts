@@ -73,7 +73,8 @@ describe('historyStart', () => {
 describe('shouldAutoRefresh', () => {
   it('parte solo se l’ultimo aggiornamento è di un altro giorno', () => {
     expect(shouldAutoRefresh(null, '2025-03-01')).toBe(true);
-    expect(shouldAutoRefresh('2025-02-28', '2025-03-01')).toBe(true);
+    expect(shouldAutoRefresh('2025-02-28T23:59:00', '2025-03-01')).toBe(true);
+    expect(shouldAutoRefresh('2025-03-01T09:30:00', '2025-03-01')).toBe(false);
     expect(shouldAutoRefresh('2025-03-01', '2025-03-01')).toBe(false);
   });
 });
@@ -83,17 +84,17 @@ describe('refreshIfNewDay', () => {
     const { db, a } = await setup();
     const source = fakeSource();
     const store = memoryStore();
-    const result = await refreshIfNewDay(db, source, store, '2025-03-01');
+    const result = await refreshIfNewDay(db, source, store, '2025-03-01T09:30:00');
     expect(result).toMatchObject({ updated: 2, failed: 0 });
     expect(source.calls).toEqual(['history AAA.MI 2025-01-10', 'latest BBB.MI']);
     expect(await listPrices(db, a)).toHaveLength(2);
-    expect(store.getLastRefreshDate()).toBe('2025-03-01');
+    expect(store.getLastRefreshDate()).toBe('2025-03-01T09:30:00');
   });
 
   it('lo stesso giorno non fa altre richieste', async () => {
     const { db } = await setup();
     const source = fakeSource();
-    const result = await refreshIfNewDay(db, source, memoryStore('2025-03-01'), '2025-03-01');
+    const result = await refreshIfNewDay(db, source, memoryStore('2025-03-01T09:30:00'), '2025-03-01T09:30:00');
     expect(result).toBeNull();
     expect(source.calls).toEqual([]);
   });
@@ -101,7 +102,7 @@ describe('refreshIfNewDay', () => {
   it('non sovrascrive le Quotazioni manuali', async () => {
     const { db, a } = await setup();
     await saveManualPrice(db, { instrumentId: a, date: '2025-01-10', priceCents: 777 });
-    await refreshIfNewDay(db, fakeSource(), memoryStore(), '2025-03-01');
+    await refreshIfNewDay(db, fakeSource(), memoryStore(), '2025-03-01T09:30:00');
     const manual = (await listPrices(db, a)).find((p) => p.date === '2025-01-10');
     expect(manual).toMatchObject({ priceCents: 777, source: 'manual' });
   });
@@ -114,7 +115,7 @@ describe('refreshIfNewDay', () => {
       },
     });
     const store = memoryStore();
-    const result = await refreshIfNewDay(db, source, store, '2025-03-01');
+    const result = await refreshIfNewDay(db, source, store, '2025-03-01T09:30:00');
     expect(result).toMatchObject({ updated: 1, failed: 1, warnings: ['Rete non raggiungibile.'] });
     expect(await listPrices(db, b)).toHaveLength(1);
   });
@@ -126,7 +127,7 @@ describe('refreshIfNewDay', () => {
         throw new PriceSourceError('Troppe richieste a Yahoo.', true);
       },
     });
-    const result = await refreshIfNewDay(db, source, memoryStore(), '2025-03-01');
+    const result = await refreshIfNewDay(db, source, memoryStore(), '2025-03-01T09:30:00');
     expect(result).toMatchObject({ updated: 0, failed: 2, warnings: ['Troppe richieste a Yahoo.'] });
     expect(source.calls).toEqual([]);
   });
@@ -142,7 +143,7 @@ describe('refreshIfNewDay', () => {
       },
     });
     const store = memoryStore();
-    await refreshIfNewDay(db, failing, store, '2025-03-01');
+    await refreshIfNewDay(db, failing, store, '2025-03-01T09:30:00');
     expect(store.getLastRefreshDate()).toBeNull();
   });
 });
@@ -151,7 +152,7 @@ describe('refreshAndRecord', () => {
   it('con il pull-to-refresh aggiorna anche lo stesso giorno', async () => {
     const { db } = await setup();
     const source = fakeSource();
-    await refreshAndRecord(db, source, memoryStore('2025-03-01'), '2025-03-01');
+    await refreshAndRecord(db, source, memoryStore('2025-03-01T09:30:00'), '2025-03-01T09:30:00');
     expect(source.calls).toHaveLength(2);
   });
 });

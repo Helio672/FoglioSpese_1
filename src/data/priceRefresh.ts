@@ -5,10 +5,10 @@ import { PriceSourceError, type PriceSource } from '@/src/data/priceSource/types
 import { instruments, prices, transactions } from '@/src/db/schema';
 import type { AppDatabase } from '@/src/db/types';
 
-/** Dove ricordare il giorno dell'ultimo aggiornamento (non è una cache delle risposte). */
+/** Dove ricordare data e ora dell'ultimo aggiornamento, `YYYY-MM-DDTHH:mm:ss` locale (non è una cache delle risposte). */
 export type RefreshStore = {
   getLastRefreshDate(): string | null;
-  setLastRefreshDate(date: string): void;
+  setLastRefreshDate(dateTime: string): void;
 };
 
 export type RefreshResult = {
@@ -22,7 +22,8 @@ export type RefreshResult = {
 
 /** L'aggiornamento automatico parte solo se l'ultimo è di un altro giorno. */
 export function shouldAutoRefresh(lastRefreshDate: string | null, today: string): boolean {
-  return lastRefreshDate !== today;
+  // Vale solo il giorno: l'ora in coda (se c'è) non conta.
+  return lastRefreshDate?.slice(0, 10) !== today;
 }
 
 /**
@@ -90,17 +91,17 @@ export async function refreshAllPrices(db: AppDatabase, source: PriceSource): Pr
 
 /**
  * Aggiornamento all'apertura della tab: salta se già fatto oggi.
- * Il giorno si registra solo se almeno uno Strumento è stato aggiornato,
+ * Data e ora si registrano solo se almeno uno Strumento è stato aggiornato,
  * così senza rete si riprova alla prossima apertura.
  */
 export async function refreshIfNewDay(
   db: AppDatabase,
   source: PriceSource,
   store: RefreshStore,
-  today: string,
+  now: string,
 ): Promise<RefreshResult | null> {
-  if (!shouldAutoRefresh(store.getLastRefreshDate(), today)) return null;
-  return refreshAndRecord(db, source, store, today);
+  if (!shouldAutoRefresh(store.getLastRefreshDate(), now.slice(0, 10))) return null;
+  return refreshAndRecord(db, source, store, now);
 }
 
 /** Aggiornamento forzato (pull-to-refresh). */
@@ -108,10 +109,10 @@ export async function refreshAndRecord(
   db: AppDatabase,
   source: PriceSource,
   store: RefreshStore,
-  today: string,
+  now: string,
 ): Promise<RefreshResult> {
   const result = await refreshAllPrices(db, source);
-  if (result.updated > 0) store.setLastRefreshDate(today);
+  if (result.updated > 0) store.setLastRefreshDate(now);
   return result;
 }
 
