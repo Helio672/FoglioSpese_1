@@ -96,7 +96,7 @@ export default function ImportaSpeseScreen() {
     try {
       const saved = await importExpenses(db, plan.rows);
       Alert.alert('Import completato', `${saved} spese importate.`, [
-        { text: 'OK', onPress: () => router.back() },
+        { text: 'OK', onPress: () => router.dismissTo('/') },
       ]);
     } catch (err) {
       Alert.alert('Import non riuscito', `${err instanceof Error ? err.message : 'Errore sconosciuto.'}\nNon è stata salvata nessuna spesa.`);
