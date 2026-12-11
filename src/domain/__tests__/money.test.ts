@@ -1,4 +1,4 @@
-import { centsToInput, parseEuroToCents } from '@/src/domain/money';
+import { centsToInput, parseEuroToCents, parseQuantity } from '@/src/domain/money';
 
 describe('parseEuroToCents', () => {
   it('converte euro con virgola in centesimi', () => {
@@ -33,5 +33,21 @@ describe('parseEuroToCents con allowZero', () => {
     expect(parseEuroToCents('0,00', { allowZero: true })).toBe(0);
     expect(parseEuroToCents('12,50', { allowZero: true })).toBe(1250);
     expect(parseEuroToCents('-1', { allowZero: true })).toBeNull();
+  });
+});
+
+describe('parseQuantity', () => {
+  it('accetta interi e decimali con virgola o punto', () => {
+    expect(parseQuantity('12')).toBe(12);
+    expect(parseQuantity('12,5')).toBe(12.5);
+    expect(parseQuantity(' 0.25 ')).toBe(0.25);
+  });
+
+  it('rifiuta zero, negativi, testo e troppi decimali', () => {
+    expect(parseQuantity('0')).toBeNull();
+    expect(parseQuantity('-1')).toBeNull();
+    expect(parseQuantity('abc')).toBeNull();
+    expect(parseQuantity('')).toBeNull();
+    expect(parseQuantity('1,123456789')).toBeNull();
   });
 });

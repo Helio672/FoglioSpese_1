@@ -5,29 +5,34 @@ import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { groupAccountsByKind } from '@/src/domain/accounts';
 import { accountValueAt, netWorthAt, todayDateString } from '@/src/domain/balances';
+import { investmentValueAt } from '@/src/domain/investments';
 import { formatEuroFromCents } from '@/src/domain/money';
 import { useTuttiISaldi } from '@/src/hooks/useBalances';
 import { useConti } from '@/src/hooks/useConti';
+import { useTuttiIMovimenti, useTutteLeQuotazioni } from '@/src/hooks/useInvestimenti';
 
 export default function PatrimonioScreen() {
   const router = useRouter();
   const colors = Colors[useColorScheme() ?? 'light'];
   const { items, loading, error } = useConti();
   const saldi = useTuttiISaldi();
+  const movimenti = useTuttiIMovimenti();
+  const quotazioni = useTutteLeQuotazioni();
 
   const today = todayDateString();
-  const netWorth = netWorthAt(items, saldi.items, today);
-  const hasInvestments = items.some((account) => account.kind === 'investment');
+  const investments = { transactions: movimenti.data, prices: quotazioni.data };
+  const netWorth = netWorthAt(items, saldi.items, today, investments);
 
   const sections = groupAccountsByKind(items).map((group) => ({
     title: group.title,
     data: group.accounts,
   }));
 
-  // Il Valore degli investimenti arriva con i Movimenti (Patrimonio 4/8).
   function valueLabel(kind: string, accountId: string): string {
     if (kind === 'investment') {
-      return '—';
+      return formatEuroFromCents(
+        investmentValueAt(accountId, movimenti.data, quotazioni.data, today).valueCents,
+      );
     }
     const own = saldi.items.filter((balance) => balance.accountId === accountId);
     const value = accountValueAt(own, today);
@@ -41,14 +46,11 @@ export default function PatrimonioScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {error ? <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text> : null}
       {saldi.error ? <Text style={[styles.errorText, { color: colors.danger }]}>{saldi.error}</Text> : null}
+      {movimenti.error ? <Text style={[styles.errorText, { color: colors.danger }]}>{movimenti.error}</Text> : null}
+      {quotazioni.error ? <Text style={[styles.errorText, { color: colors.danger }]}>{quotazioni.error}</Text> : null}
       <View style={[styles.summary, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.summaryLabel, { color: colors.muted }]}>Net worth</Text>
         <Text style={[styles.summaryValue, { color: colors.text }]}>{formatEuroFromCents(netWorth)}</Text>
-        {hasInvestments ? (
-          <Text style={[styles.summaryHint, { color: colors.muted }]}>
-            I conti di investimento non sono ancora inclusi.
-          </Text>
-        ) : null}
       </View>
       {loading ? <ActivityIndicator color={colors.accent} style={styles.loader} /> : null}
 
@@ -99,7 +101,6 @@ const styles = StyleSheet.create({
   summary: { borderRadius: 12, borderWidth: 1, padding: 16, marginBottom: 4 },
   summaryLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
   summaryValue: { fontSize: 32, fontWeight: '700' },
-  summaryHint: { fontSize: 12, marginTop: 4 },
   list: { gap: 10, paddingBottom: 96 },
   emptyText: { textAlign: 'center', marginTop: 32, fontSize: 15 },
   sectionTitle: {

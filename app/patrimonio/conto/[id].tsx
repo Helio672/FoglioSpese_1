@@ -6,12 +6,34 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { AccountForm } from '@/src/components/AccountForm';
 import { archiveAccount, renameAccount } from '@/src/data/accountRepository';
 import { deleteBalance } from '@/src/data/balanceRepository';
+import { deleteTransaction } from '@/src/data/transactionRepository';
 import { accountValueAt, todayDateString } from '@/src/domain/balances';
 import { formatDateIt } from '@/src/domain/datetime';
-import { formatEuroFromCents } from '@/src/domain/money';
+import {
+  computeHoldings,
+  instrumentName,
+  investmentValueAt,
+  positionValues,
+} from '@/src/domain/investments';
+import { formatEuroFromCents, formatQuantity } from '@/src/domain/money';
+import type { Transaction } from '@/src/domain/types';
 import { useSaldiConto } from '@/src/hooks/useBalances';
 import { useAppDb } from '@/src/hooks/useAppDb';
 import { useConto } from '@/src/hooks/useConti';
+import {
+  useMovimentiConto,
+  useStrumenti,
+  useTutteLeQuotazioni,
+} from '@/src/hooks/useInvestimenti';
+
+const KIND_LABEL = { buy: 'Acquisto', sell: 'Vendita', income: 'Provento' } as const;
+
+function transactionAmountCents(t: Transaction): number {
+  if (t.kind === 'income') {
+    return t.amountCents ?? 0;
+  }
+  return Math.round((t.quantity ?? 0) * (t.unitPriceCents ?? 0));
+}
 
 export default function ModificaContoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -20,6 +42,9 @@ export default function ModificaContoScreen() {
   const colors = Colors[useColorScheme() ?? 'light'];
   const { item, loading, error } = useConto(id);
   const saldi = useSaldiConto(id);
+  const movimenti = useMovimentiConto(id);
+  const strumenti = useStrumenti();
+  const quotazioni = useTutteLeQuotazioni();
 
   if (loading) {
     return (
@@ -56,7 +81,108 @@ export default function ModificaContoScreen() {
     ]);
   }
 
-  const header = hasBalances ? (
+  const today = todayDateString();
+  const investment = investmentValueAt(item.id, movimenti.data, quotazioni.data, today);
+  const positions = positionValues(computeHoldings(movimenti.data, today), quotazioni.data, today);
+  const investmentError = movimenti.error ?? strumenti.error ?? quotazioni.error;
+
+  function confirmDeleteTransaction(transactionId: string) {
+    Alert.alert('Elimina movimento', 'Vuoi eliminare questo movimento?', [
+      { text: 'Annulla', style: 'cancel' },
+      {
+        text: 'Elimina',
+        style: 'destructive',
+        onPress: () => {
+          void deleteTransaction(db, item!.id, transactionId).catch((err: unknown) => {
+            Alert.alert('Eliminazione non riuscita', err instanceof Error ? err.message : 'Riprova.');
+          });
+        },
+      },
+    ]);
+  }
+
+  const investmentHeader =
+    item.kind === 'investment' ? (
+      <View style={styles.balances}>
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>Valore attuale</Text>
+        <Text style={[styles.current, { color: colors.text }]}>{formatEuroFromCents(investment.valueCents)}</Text>
+        {investment.unpricedInstrumentIds.length > 0 ? (
+          <Text style={{ color: colors.muted, fontSize: 12 }}>
+            Alcune posizioni sono senza prezzo e valgono quanto il costo d&apos;acquisto.
+          </Text>
+        ) : null}
+        <Pressable
+          onPress={() => router.push(`/patrimonio/movimento/${item.id}`)}
+          accessibilityRole="button"
+          accessibilityLabel="Aggiungi movimento"
+          style={[styles.updateBtn, { backgroundColor: colors.accent }]}>
+          <Text style={styles.updateText}>Aggiungi movimento</Text>
+        </Pressable>
+        {investmentError ? <Text style={{ color: colors.danger }}>{investmentError}</Text> : null}
+
+        {positions.length > 0 ? (
+          <Text style={[styles.sectionLabel, { color: colors.muted }]}>Posizioni</Text>
+        ) : null}
+        {positions.map((position) => (
+          <Pressable
+            key={position.instrumentId}
+            onPress={() => router.push(`/patrimonio/strumento/${position.instrumentId}`)}
+            accessibilityRole="button"
+            accessibilityHint="Apre lo strumento e le sue quotazioni"
+            style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={{ flex: 1, paddingVertical: 8 }}>
+              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600' }}>
+                {instrumentName(strumenti.data, position.instrumentId)}
+              </Text>
+              <Text style={{ color: colors.muted, fontSize: 12 }}>
+                {formatQuantity(position.quantity)} quote ·{' '}
+                {position.price
+                  ? `${formatEuroFromCents(position.price.priceCents)} al ${formatDateIt(`${position.price.date}T00:00:00`)}`
+                  : 'senza prezzo'}
+              </Text>
+            </View>
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>
+              {formatEuroFromCents(position.valueCents)}
+            </Text>
+          </Pressable>
+        ))}
+
+        {movimenti.data.length > 0 ? (
+          <Text style={[styles.sectionLabel, { color: colors.muted }]}>Movimenti</Text>
+        ) : null}
+        {movimenti.data.map((t) => (
+          <Pressable
+            key={t.id}
+            onPress={() => router.push(`/patrimonio/movimento/modifica/${t.id}`)}
+            onLongPress={() => confirmDeleteTransaction(t.id)}
+            accessibilityHint="Tocca per modificare, tieni premuto per eliminare"
+            style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={{ flex: 1, paddingVertical: 8 }}>
+              <Text style={{ color: colors.text, fontSize: 15 }}>
+                {KIND_LABEL[t.kind]} · {instrumentName(strumenti.data, t.instrumentId)}
+              </Text>
+              <Text style={{ color: colors.muted, fontSize: 12 }}>
+                {formatDateIt(`${t.date}T00:00:00`)}
+                {t.kind !== 'income'
+                  ? ` · ${formatQuantity(t.quantity ?? 0)} × ${formatEuroFromCents(t.unitPriceCents ?? 0)}`
+                  : ''}
+                {t.feesCents > 0 ? ` · comm. ${formatEuroFromCents(t.feesCents)}` : ''}
+                {t.note ? ` · ${t.note}` : ''}
+              </Text>
+            </View>
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>
+              {t.kind === 'buy' ? '−' : '+'}
+              {formatEuroFromCents(transactionAmountCents(t))}
+            </Text>
+          </Pressable>
+        ))}
+        {movimenti.data.length > 0 ? (
+          <Text style={{ color: colors.muted, fontSize: 12 }}>Tocca un movimento per modificarlo, tieni premuto per eliminarlo.</Text>
+        ) : null}
+      </View>
+    ) : null;
+
+  const header = investmentHeader ?? (hasBalances ? (
     <View style={styles.balances}>
       <Text style={[styles.sectionLabel, { color: colors.muted }]}>
         {isLiability ? 'Debito residuo attuale' : 'Valore attuale'}
@@ -94,7 +220,7 @@ export default function ModificaContoScreen() {
         <Text style={{ color: colors.muted, fontSize: 12 }}>Tieni premuto un saldo per eliminarlo.</Text>
       ) : null}
     </View>
-  ) : null;
+  ) : null);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
