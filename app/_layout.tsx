@@ -60,6 +60,7 @@ function RootLayoutNav() {
         <Stack.Screen name="categoria/[id]" options={{ title: 'Sottocategorie' }} />
         <Stack.Screen name="patrimonio/conto/nuovo" options={{ title: 'Nuovo conto' }} />
         <Stack.Screen name="patrimonio/conto/[id]" options={{ title: 'Modifica conto' }} />
+        <Stack.Screen name="patrimonio/saldo/[contoId]" options={{ title: 'Aggiorna saldo' }} />
       </Stack>
     </ThemeProvider>
   );
