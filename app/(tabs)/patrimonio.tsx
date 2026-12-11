@@ -19,6 +19,7 @@ import {
   type Period,
 } from '@/src/domain/networth';
 import { Chips } from '@/src/components/Chips';
+import { NetWorthChart } from '@/src/components/NetWorthChart';
 import { useTuttiISaldi } from '@/src/hooks/useBalances';
 import { useConti } from '@/src/hooks/useConti';
 import { useTuttiIMovimenti, useTutteLeQuotazioni } from '@/src/hooks/useInvestimenti';
@@ -45,18 +46,17 @@ export default function PatrimonioScreen() {
   const netWorth = netWorthAt(items, saldi.items, today, investments);
 
   const [period, setPeriod] = useState<Period>('1M');
-  const change = (() => {
+  const { series, change } = (() => {
     const range = periodRange(
       period,
       today,
       earliestDataDate(saldi.items, movimenti.data, quotazioni.data),
     );
-    return periodChange(
-      netWorthSeries(range, stepForPeriod(period), items, saldi.items, {
-        transactions: movimenti.data,
-        prices: quotazioni.data,
-      }),
-    );
+    const points = netWorthSeries(range, stepForPeriod(period), items, saldi.items, {
+      transactions: movimenti.data,
+      prices: quotazioni.data,
+    });
+    return { series: points, change: periodChange(points) };
   })();
   const returns = investmentReturn(items, movimenti.data, quotazioni.data, today);
   const hasInvestments = items.some((account) => account.kind === 'investment');
@@ -102,6 +102,7 @@ export default function PatrimonioScreen() {
           {change.percent != null ? `  (${formatSignedPercent(change.percent)})` : ''}
         </Text>
       </View>
+      <NetWorthChart series={series} />
       {hasInvestments ? (
         <View style={[styles.summary, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.summaryLabel, { color: colors.muted }]}>Rendimento investimenti</Text>
