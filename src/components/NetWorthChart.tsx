@@ -3,24 +3,25 @@ import { LineChart } from 'react-native-gifted-charts';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
-import { formatChartDate, toChartData } from '@/src/domain/chart';
+import { formatChartDate, toChartData, xAxisLabels } from '@/src/domain/chart';
 import { formatEuroFromCents } from '@/src/domain/money';
-import type { SeriesPoint } from '@/src/domain/networth';
+import type { Period, SeriesPoint } from '@/src/domain/networth';
 
 const HEIGHT = 180;
-const Y_AXIS_WIDTH = 52;
+const Y_AXIS_WIDTH = 64;
+const SIDE_SPACE = 24;
 const TOOLTIP_WIDTH = 130;
 // Margini: padding schermata (16 + 16), bordo e padding della card (1 + 12 per lato).
 const HORIZONTAL_CHROME = 32 + 26;
 
-function compactEuro(value: number): string {
-  return new Intl.NumberFormat('it-IT', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+function axisEuro(label: string): string {
+  return new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0 }).format(Number(label.replace(',', '.')));
 }
 
-type Props = { series: SeriesPoint[] };
+type Props = { series: SeriesPoint[]; period: Period };
 
 /** Grafico ad area dell'andamento del Net worth, con cursore al tocco (data e valore). */
-export function NetWorthChart({ series }: Props) {
+export function NetWorthChart({ series, period }: Props) {
   const colors = Colors[useColorScheme() ?? 'light'];
   const { width } = useWindowDimensions();
   const data = toChartData(series);
@@ -36,8 +37,9 @@ export function NetWorthChart({ series }: Props) {
   }
 
   const chartWidth = width - HORIZONTAL_CHROME - Y_AXIS_WIDTH;
-  const spacing = chartWidth / (data.values.length - 1);
-  const lineData = data.values.map((value) => ({ value }));
+  const spacing = (chartWidth - 2 * SIDE_SPACE) / (data.values.length - 1);
+  const labels = xAxisLabels(data.dates, period);
+  const lineData = data.values.map((value, i) => ({ value, label: labels[i] }));
   const offset = data.offset;
 
   return (
@@ -50,14 +52,15 @@ export function NetWorthChart({ series }: Props) {
         width={chartWidth}
         height={HEIGHT}
         adjustToWidth
-        initialSpacing={0}
-        endSpacing={0}
+        initialSpacing={SIDE_SPACE}
+        endSpacing={SIDE_SPACE}
         spacing={spacing}
-        maxValue={data.max * 1.1}
-        noOfSections={4}
+        maxValue={data.max}
+        noOfSections={data.sections}
         yAxisOffset={offset}
         yAxisLabelWidth={Y_AXIS_WIDTH}
-        formatYLabel={(label: string) => compactEuro(Number(label.replace(',', '.')))}
+        formatYLabel={axisEuro}
+        xAxisLabelTextStyle={{ color: colors.muted, fontSize: 11, width: 56, textAlign: 'center' }}
         yAxisTextStyle={{ color: colors.muted, fontSize: 11 }}
         yAxisColor="transparent"
         xAxisColor={colors.border}
