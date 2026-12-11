@@ -90,6 +90,10 @@ export default function SpeseScreen() {
         )}
       />
 
+      <Pressable onPress={() => router.push('/spese/importa')} style={styles.importLink}>
+        <Text style={{ color: colors.accent, fontWeight: '600' }}>Importa da CSV (Google Sheets)</Text>
+      </Pressable>
+
       <Pressable
         onPress={() => router.push('/spese/nuova')}
         style={[styles.fab, { backgroundColor: colors.accent }]}>
@@ -123,6 +127,13 @@ const styles = StyleSheet.create({
   list: {
     gap: 8,
     paddingBottom: 96,
+  },
+  importLink: {
+    position: 'absolute',
+    left: 16,
+    bottom: 16,
+    minHeight: 48,
+    justifyContent: 'center',
   },
   fab: {
     position: 'absolute',
