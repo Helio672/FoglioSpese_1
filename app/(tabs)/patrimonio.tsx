@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '@/constants/Colors';
@@ -7,9 +8,29 @@ import { groupAccountsByKind } from '@/src/domain/accounts';
 import { accountValueAt, netWorthAt, todayDateString } from '@/src/domain/balances';
 import { investmentValueAt } from '@/src/domain/investments';
 import { formatEuroFromCents } from '@/src/domain/money';
+import {
+  PERIODS,
+  earliestDataDate,
+  investmentReturn,
+  netWorthSeries,
+  periodChange,
+  periodRange,
+  stepForPeriod,
+  type Period,
+} from '@/src/domain/networth';
+import { Chips } from '@/src/components/Chips';
 import { useTuttiISaldi } from '@/src/hooks/useBalances';
 import { useConti } from '@/src/hooks/useConti';
 import { useTuttiIMovimenti, useTutteLeQuotazioni } from '@/src/hooks/useInvestimenti';
+
+function formatSignedEuro(cents: number): string {
+  return `${cents > 0 ? '+' : ''}${formatEuroFromCents(cents)}`;
+}
+
+function formatSignedPercent(percent: number): string {
+  const text = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 }).format(percent);
+  return `${percent > 0 ? '+' : ''}${text}%`;
+}
 
 export default function PatrimonioScreen() {
   const router = useRouter();
@@ -23,10 +44,31 @@ export default function PatrimonioScreen() {
   const investments = { transactions: movimenti.data, prices: quotazioni.data };
   const netWorth = netWorthAt(items, saldi.items, today, investments);
 
+  const [period, setPeriod] = useState<Period>('1M');
+  const change = (() => {
+    const range = periodRange(
+      period,
+      today,
+      earliestDataDate(saldi.items, movimenti.data, quotazioni.data),
+    );
+    return periodChange(
+      netWorthSeries(range, stepForPeriod(period), items, saldi.items, {
+        transactions: movimenti.data,
+        prices: quotazioni.data,
+      }),
+    );
+  })();
+  const returns = investmentReturn(items, movimenti.data, quotazioni.data, today);
+  const hasInvestments = items.some((account) => account.kind === 'investment');
+
   const sections = groupAccountsByKind(items).map((group) => ({
     title: group.title,
     data: group.accounts,
   }));
+
+  function signColor(cents: number): string {
+    return cents < 0 ? colors.danger : colors.text;
+  }
 
   function valueLabel(kind: string, accountId: string): string {
     if (kind === 'investment') {
@@ -52,6 +94,27 @@ export default function PatrimonioScreen() {
         <Text style={[styles.summaryLabel, { color: colors.muted }]}>Net worth</Text>
         <Text style={[styles.summaryValue, { color: colors.text }]}>{formatEuroFromCents(netWorth)}</Text>
       </View>
+      <Chips options={PERIODS} value={period} onChange={setPeriod} />
+      <View style={[styles.summary, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.summaryLabel, { color: colors.muted }]}>Variazione del periodo</Text>
+        <Text style={[styles.metric, { color: signColor(change.deltaCents) }]}>
+          {formatSignedEuro(change.deltaCents)}
+          {change.percent != null ? `  (${formatSignedPercent(change.percent)})` : ''}
+        </Text>
+      </View>
+      {hasInvestments ? (
+        <View style={[styles.summary, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.summaryLabel, { color: colors.muted }]}>Rendimento investimenti</Text>
+          <Text style={[styles.metric, { color: signColor(returns.returnCents) }]}>
+            {formatSignedEuro(returns.returnCents)}
+            {returns.percent != null ? `  (${formatSignedPercent(returns.percent)})` : ''}
+          </Text>
+          <Text style={[styles.detail, { color: colors.muted }]}>
+            Versato {formatEuroFromCents(returns.contributedCents)} · Proventi{' '}
+            {formatEuroFromCents(returns.incomeCents)}
+          </Text>
+        </View>
+      ) : null}
       {loading ? <ActivityIndicator color={colors.accent} style={styles.loader} /> : null}
 
       <SectionList
@@ -98,8 +161,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 8 },
   loader: { marginVertical: 12 },
   errorText: { fontSize: 14, marginBottom: 8 },
-  summary: { borderRadius: 12, borderWidth: 1, padding: 16, marginBottom: 4 },
+  summary: { borderRadius: 12, borderWidth: 1, padding: 16, marginVertical: 4 },
   summaryLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
+  metric: { fontSize: 22, fontWeight: '700' },
+  detail: { fontSize: 13, marginTop: 2 },
   summaryValue: { fontSize: 32, fontWeight: '700' },
   list: { gap: 10, paddingBottom: 96 },
   emptyText: { textAlign: 'center', marginTop: 32, fontSize: 15 },
