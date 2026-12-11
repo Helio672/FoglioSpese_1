@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { getExpense, listExpenses, sumExpenses } from '@/src/data/expenseRepository';
+import { getExpense, listExpenseMonths, listExpenses, sumExpenses } from '@/src/data/expenseRepository';
 import { subscribeDb } from '@/src/db/events';
 import type { ExpenseFilter, ExpenseListItem } from '@/src/domain/types';
 import { useAppDb } from '@/src/hooks/useAppDb';
@@ -67,4 +67,26 @@ export function useSpesa(id: string | undefined) {
   }, [reload]);
 
   return { item, loading, error, ricarica: reload };
+}
+
+export function useMesiConSpese() {
+  const db = useAppDb();
+  const [months, setMonths] = useState<string[]>([]);
+
+  const reload = useCallback(async () => {
+    try {
+      setMonths(await listExpenseMonths(db));
+    } catch {
+      setMonths([]);
+    }
+  }, [db]);
+
+  useEffect(() => {
+    void reload();
+    return subscribeDb(() => {
+      void reload();
+    });
+  }, [reload]);
+
+  return months;
 }
