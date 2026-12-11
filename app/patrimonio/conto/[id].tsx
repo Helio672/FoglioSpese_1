@@ -153,8 +153,9 @@ export default function ModificaContoScreen() {
         {movimenti.data.map((t) => (
           <Pressable
             key={t.id}
+            onPress={() => router.push(`/patrimonio/movimento/modifica/${t.id}`)}
             onLongPress={() => confirmDeleteTransaction(t.id)}
-            accessibilityHint="Tieni premuto per eliminare"
+            accessibilityHint="Tocca per modificare, tieni premuto per eliminare"
             style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={{ flex: 1, paddingVertical: 8 }}>
               <Text style={{ color: colors.text, fontSize: 15 }}>
@@ -176,7 +177,7 @@ export default function ModificaContoScreen() {
           </Pressable>
         ))}
         {movimenti.data.length > 0 ? (
-          <Text style={{ color: colors.muted, fontSize: 12 }}>Tieni premuto un movimento per eliminarlo.</Text>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>Tocca un movimento per modificarlo, tieni premuto per eliminarlo.</Text>
         ) : null}
       </View>
     ) : null;

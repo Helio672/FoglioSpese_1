@@ -3,7 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { notifyDbChanged } from '@/src/db/events';
 import { accounts, instruments, transactions } from '@/src/db/schema';
 import type { AppDatabase } from '@/src/db/types';
-import { checkSale } from '@/src/domain/investments';
+import { checkSale, isHistoryConsistent } from '@/src/domain/investments';
 import type { Transaction, TransactionKind } from '@/src/domain/types';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -38,7 +38,10 @@ export async function listAllTransactions(db: AppDatabase): Promise<Transaction[
   return db.select().from(transactions).orderBy(desc(transactions.date), desc(transactions.createdAt));
 }
 
-export async function addTransaction(db: AppDatabase, input: TransactionInput): Promise<string> {
+type TransactionValues = Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'>;
+
+/** Valida il Movimento (campi, Conto, Strumento) e ne ricava i valori da salvare. */
+async function buildValues(db: AppDatabase, input: TransactionInput): Promise<TransactionValues> {
   if (!DATE_RE.test(input.date)) {
     throw new Error('La data del movimento non è valida.');
   }
@@ -60,29 +63,18 @@ export async function addTransaction(db: AppDatabase, input: TransactionInput): 
 
   const note = input.note?.trim() ? input.note.trim() : null;
   const base = {
-    id: newId(),
     accountId: input.accountId,
     instrumentId: input.instrumentId,
     kind: input.kind,
     date: input.date,
     note,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
   };
 
   if (input.kind === 'income') {
     if (!Number.isInteger(input.amountCents) || (input.amountCents ?? 0) <= 0) {
       throw new Error("L'importo del provento deve essere maggiore di zero.");
     }
-    await db.insert(transactions).values({
-      ...base,
-      quantity: null,
-      unitPriceCents: null,
-      feesCents: 0,
-      amountCents: input.amountCents,
-    });
-    notifyDbChanged();
-    return base.id;
+    return { ...base, quantity: null, unitPriceCents: null, feesCents: 0, amountCents: input.amountCents ?? null };
   }
 
   const quantity = input.quantity;
@@ -96,27 +88,64 @@ export async function addTransaction(db: AppDatabase, input: TransactionInput): 
   if (!Number.isInteger(feesCents) || feesCents < 0) {
     throw new Error('Le commissioni non possono essere negative.');
   }
-  if (input.kind === 'sell') {
+  return {
+    ...base,
+    quantity,
+    unitPriceCents: input.unitPriceCents ?? null,
+    feesCents,
+    amountCents: null,
+  };
+}
+
+const HISTORY_ERROR =
+  'Le vendite supererebbero la quantità detenuta: controlla quantità e date dei movimenti.';
+
+export async function addTransaction(db: AppDatabase, input: TransactionInput): Promise<string> {
+  const values = await buildValues(db, input);
+  const now = new Date().toISOString();
+  const row: Transaction = { id: newId(), ...values, createdAt: now, updatedAt: now };
+  if (values.kind === 'sell') {
     const existing = await listTransactions(db, input.accountId);
     const check = checkSale(existing, {
       accountId: input.accountId,
       instrumentId: input.instrumentId,
       date: input.date,
-      quantity,
+      quantity: values.quantity ?? 0,
     });
     if (!check.ok) {
       throw new Error(check.message);
     }
   }
-  await db.insert(transactions).values({
-    ...base,
-    quantity,
-    unitPriceCents: input.unitPriceCents,
-    feesCents,
-    amountCents: null,
-  });
+  await db.insert(transactions).values(row);
   notifyDbChanged();
-  return base.id;
+  return row.id;
+}
+
+/**
+ * Modifica un Movimento. Il Conto non cambia; Strumento, tipo, quantità, prezzo e data sì,
+ * purché la storia resti coerente (nessuna vendita oltre la quantità detenuta).
+ */
+export async function updateTransaction(
+  db: AppDatabase,
+  id: string,
+  input: TransactionInput,
+): Promise<void> {
+  const existing = await listTransactions(db, input.accountId);
+  const current = existing.find((t) => t.id === id);
+  if (!current) {
+    throw new Error('Movimento non trovato.');
+  }
+  const values = await buildValues(db, input);
+  const updated: Transaction = { ...current, ...values, updatedAt: new Date().toISOString() };
+  const history = existing.map((t) => (t.id === id ? updated : t));
+  if (!isHistoryConsistent(history)) {
+    throw new Error(HISTORY_ERROR);
+  }
+  await db
+    .update(transactions)
+    .set({ ...values, updatedAt: updated.updatedAt })
+    .where(and(eq(transactions.id, id), eq(transactions.accountId, input.accountId)));
+  notifyDbChanged();
 }
 
 /**

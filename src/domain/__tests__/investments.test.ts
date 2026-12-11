@@ -4,6 +4,7 @@ import {
   computeHoldings,
   heldQuantity,
   investmentValueAt,
+  isHistoryConsistent,
   isValidIsin,
   latestPriceAt,
   normalizeIsin,
@@ -254,5 +255,26 @@ describe('netWorthAt con investimenti', () => {
   it('un acquisto precedente alla data non conta se è successivo', () => {
     const data = { transactions: [buy('2026-05-10', 10, 500)], prices: [] };
     expect(netWorthAt(accounts, balances, '2026-02-01', data)).toBe(6000);
+  });
+});
+
+describe('isHistoryConsistent', () => {
+  it('è coerente se la quantità non scende mai sotto zero', () => {
+    expect(isHistoryConsistent([buy('2026-01-01', 5, 100), sell('2026-02-01', 5, 100)])).toBe(true);
+    expect(isHistoryConsistent([])).toBe(true);
+  });
+
+  it('non lo è se una vendita precede gli acquisti o li supera', () => {
+    expect(isHistoryConsistent([sell('2026-01-01', 1, 100), buy('2026-02-01', 5, 100)])).toBe(false);
+    expect(isHistoryConsistent([buy('2026-01-01', 5, 100), sell('2026-02-01', 6, 100)])).toBe(false);
+  });
+
+  it('valuta separatamente ogni Conto e Strumento e ignora i Proventi', () => {
+    const list = [
+      buy('2026-01-01', 5, 100),
+      sell('2026-02-01', 1, 100, { accountId: 'inv2' }),
+      tx({ kind: 'income', date: '2026-01-01', amountCents: 5 }),
+    ];
+    expect(isHistoryConsistent(list)).toBe(false);
   });
 });

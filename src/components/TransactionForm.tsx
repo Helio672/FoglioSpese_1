@@ -10,7 +10,8 @@ import { SelectField } from '@/src/components/SelectField';
 import type { TransactionInput } from '@/src/data/transactionRepository';
 import { todayDateString } from '@/src/domain/balances';
 import { checkSale, heldQuantity } from '@/src/domain/investments';
-import { formatQuantity, parseEuroToCents, parseQuantity } from '@/src/domain/money';
+import { parseLocalDateTime } from '@/src/domain/datetime';
+import { centsToInput, formatQuantity, parseEuroToCents, parseQuantity } from '@/src/domain/money';
 import type { Instrument, Transaction, TransactionKind } from '@/src/domain/types';
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
   instruments: Instrument[];
   transactions: Transaction[];
   onSubmit: (input: TransactionInput) => Promise<void>;
+  /** Movimento da modificare; senza, il form crea un nuovo Movimento. */
+  initial?: Transaction | null;
 };
 
 const KINDS: { value: TransactionKind; label: string }[] = [
@@ -26,17 +29,17 @@ const KINDS: { value: TransactionKind; label: string }[] = [
   { value: 'income', label: 'Provento' },
 ];
 
-export function TransactionForm({ accountId, instruments, transactions, onSubmit }: Props) {
+export function TransactionForm({ accountId, instruments, transactions, onSubmit, initial }: Props) {
   const colors = Colors[useColorScheme() ?? 'light'];
   const router = useRouter();
-  const [kind, setKind] = useState<TransactionKind>('buy');
-  const [instrumentId, setInstrumentId] = useState(instruments[0]?.id ?? '');
-  const [quantity, setQuantity] = useState('');
-  const [unitPrice, setUnitPrice] = useState('');
-  const [fees, setFees] = useState('');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(() => new Date());
-  const [note, setNote] = useState('');
+  const [kind, setKind] = useState<TransactionKind>(initial?.kind ?? 'buy');
+  const [instrumentId, setInstrumentId] = useState(initial?.instrumentId ?? instruments[0]?.id ?? '');
+  const [quantity, setQuantity] = useState(initial?.quantity != null ? String(initial.quantity).replace('.', ',') : '');
+  const [unitPrice, setUnitPrice] = useState(initial?.unitPriceCents != null ? centsToInput(initial.unitPriceCents) : '');
+  const [fees, setFees] = useState(initial && initial.feesCents > 0 ? centsToInput(initial.feesCents) : '');
+  const [amount, setAmount] = useState(initial?.amountCents != null ? centsToInput(initial.amountCents) : '');
+  const [date, setDate] = useState(() => (initial ? parseLocalDateTime(`${initial.date}T00:00:00`) : new Date()));
+  const [note, setNote] = useState(initial?.note ?? '');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -46,7 +49,12 @@ export function TransactionForm({ accountId, instruments, transactions, onSubmit
   );
   const selectedId = instrumentId || instruments[0]?.id || '';
   const dateString = todayDateString(date);
-  const held = selectedId ? heldQuantity(transactions, accountId, selectedId, dateString) : 0;
+  const held = selectedId ? heldQuantity(
+        transactions.filter((t) => t.id !== initial?.id),
+        accountId,
+        selectedId,
+        dateString,
+      ) : 0;
 
   async function handleSave() {
     setFormError(null);
@@ -79,7 +87,11 @@ export function TransactionForm({ accountId, instruments, transactions, onSubmit
         return;
       }
       if (kind === 'sell') {
-        const check = checkSale(transactions, { accountId, instrumentId: selectedId, date: dateString, quantity: qty });
+        const check = checkSale(
+          transactions,
+          { accountId, instrumentId: selectedId, date: dateString, quantity: qty },
+          initial?.id,
+        );
         if (!check.ok) {
           setFormError(check.message);
           return;
@@ -194,7 +206,7 @@ export function TransactionForm({ accountId, instruments, transactions, onSubmit
           disabled={saving}
           accessibilityRole="button"
           style={[styles.save, { backgroundColor: colors.accent, opacity: saving ? 0.6 : 1 }]}>
-          <Text style={styles.saveText}>{saving ? 'Salvataggio…' : 'Salva movimento'}</Text>
+          <Text style={styles.saveText}>{saving ? 'Salvataggio…' : initial ? 'Salva modifiche' : 'Salva movimento'}</Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>

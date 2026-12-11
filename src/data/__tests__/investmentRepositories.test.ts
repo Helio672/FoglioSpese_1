@@ -6,6 +6,7 @@ import {
   deleteTransaction,
   listAllTransactions,
   listTransactions,
+  updateTransaction,
 } from '@/src/data/transactionRepository';
 import { migrate } from '@/src/db/migrate';
 import { createTestDatabase } from '@/src/db/testing/testDatabase';
@@ -194,5 +195,71 @@ describe('transactionRepository', () => {
     const prices = await listAllPrices(db);
     expect(investmentValueAt(account, all, prices, '2026-02-01').valueCents).toBe(1500);
     expect(investmentValueAt(second, all, prices, '2026-02-01').valueCents).toBe(300);
+  });
+});
+
+describe('updateTransaction', () => {
+  async function seed() {
+    const db = await setup();
+    const account = await createAccount(db, { name: 'Titoli', kind: 'investment' });
+    const instrument = await createInstrument(db, { name: 'A', instrumentType: 'etf', isin: ISIN_A });
+    const other = await createInstrument(db, { name: 'B', instrumentType: 'stock', isin: ISIN_B });
+    const buyId = await addTransaction(db, {
+      accountId: account, instrumentId: instrument, kind: 'buy', date: '2026-01-10', quantity: 10, unitPriceCents: 100,
+    });
+    return { db, account, instrument, other, buyId };
+  }
+
+  it('modifica quantità, prezzo, commissioni, data e nota', async () => {
+    const { db, account, instrument, buyId } = await seed();
+    await updateTransaction(db, buyId, {
+      accountId: account, instrumentId: instrument, kind: 'buy', date: '2026-01-12',
+      quantity: 12, unitPriceCents: 150, feesCents: 99, note: ' corretto ',
+    });
+    const [t] = await listTransactions(db, account);
+    expect(t).toMatchObject({
+      id: buyId, date: '2026-01-12', quantity: 12, unitPriceCents: 150, feesCents: 99, note: 'corretto',
+    });
+  });
+
+  it('può cambiare tipo, da acquisto a provento', async () => {
+    const { db, account, instrument, buyId } = await seed();
+    await updateTransaction(db, buyId, {
+      accountId: account, instrumentId: instrument, kind: 'income', date: '2026-01-10', amountCents: 700,
+    });
+    const [t] = await listTransactions(db, account);
+    expect(t).toMatchObject({ kind: 'income', quantity: null, unitPriceCents: null, amountCents: 700 });
+  });
+
+  it('rifiuta una modifica che lascia scoperta una vendita', async () => {
+    const { db, account, instrument, other, buyId } = await seed();
+    await addTransaction(db, {
+      accountId: account, instrumentId: instrument, kind: 'sell', date: '2026-02-01', quantity: 8, unitPriceCents: 100,
+    });
+    const buy = { accountId: account, kind: 'buy' as const, date: '2026-01-10', quantity: 10, unitPriceCents: 100 };
+    await expect(updateTransaction(db, buyId, { ...buy, instrumentId: instrument, quantity: 5 })).rejects.toThrow('vendite');
+    await expect(updateTransaction(db, buyId, { ...buy, instrumentId: other })).rejects.toThrow('vendite');
+    await expect(updateTransaction(db, buyId, { ...buy, instrumentId: instrument, date: '2026-03-01' })).rejects.toThrow('vendite');
+    expect((await listTransactions(db, account)).find((t) => t.id === buyId)?.quantity).toBe(10);
+    await updateTransaction(db, buyId, { ...buy, instrumentId: instrument, quantity: 8 });
+  });
+
+  it('una vendita si può modificare entro la quantità detenuta, non oltre', async () => {
+    const { db, account, instrument } = await seed();
+    const sellId = await addTransaction(db, {
+      accountId: account, instrumentId: instrument, kind: 'sell', date: '2026-02-01', quantity: 4, unitPriceCents: 100,
+    });
+    const sale = { accountId: account, instrumentId: instrument, kind: 'sell' as const, date: '2026-02-01', unitPriceCents: 100 };
+    await updateTransaction(db, sellId, { ...sale, quantity: 10 });
+    await expect(updateTransaction(db, sellId, { ...sale, quantity: 10.5 })).rejects.toThrow('vendite');
+  });
+
+  it('segnala un Movimento inesistente', async () => {
+    const { db, account, instrument } = await seed();
+    await expect(
+      updateTransaction(db, 'nope', {
+        accountId: account, instrumentId: instrument, kind: 'income', date: '2026-01-10', amountCents: 1,
+      }),
+    ).rejects.toThrow('non trovato');
   });
 });

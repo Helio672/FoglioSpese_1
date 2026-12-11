@@ -145,6 +145,31 @@ export function checkSale(
   return { ok: true };
 }
 
+/**
+ * La storia dei Movimenti è coerente se, per ogni Conto e Strumento, la quantità
+ * detenuta non scende mai sotto zero in nessuna data.
+ */
+export function isHistoryConsistent(transactions: Transaction[]): boolean {
+  const groups = new Map<string, Transaction[]>();
+  for (const t of transactions) {
+    if (t.kind === 'income') {
+      continue;
+    }
+    const key = `${t.accountId}|${t.instrumentId}`;
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  for (const group of groups.values()) {
+    let held = 0;
+    for (const t of [...group].sort(byDateThenCreated)) {
+      held += t.kind === 'buy' ? (t.quantity ?? 0) : -(t.quantity ?? 0);
+      if (held < -QUANTITY_EPSILON) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 /** Quantità detenuta di uno Strumento in un Conto a una data. */
 export function heldQuantity(
   transactions: Transaction[],
