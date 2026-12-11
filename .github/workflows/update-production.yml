@@ -1,0 +1,29 @@
+name: EAS Update Production
+
+# Ad ogni push su main pubblica un aggiornamento OTA (solo JS) per l'APK installato.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - run: eas update --branch production --message "${{ github.sha }}" --non-interactive
