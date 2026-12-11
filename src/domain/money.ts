@@ -1,10 +1,10 @@
-export function parseEuroToCents(input: string): number | null {
+export function parseEuroToCents(input: string, options: { allowZero?: boolean } = {}): number | null {
   const normalized = input.trim().replace(/\s/g, '').replace(',', '.');
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
     return null;
   }
   const euros = Number(normalized);
-  if (!Number.isFinite(euros) || euros <= 0) {
+  if (!Number.isFinite(euros) || (options.allowZero ? euros < 0 : euros <= 0)) {
     return null;
   }
   return Math.round(euros * 100);

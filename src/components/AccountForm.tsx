@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -20,9 +20,11 @@ type Props = {
   submitLabel: string;
   onSubmit: (input: { name: string; kind: AccountKind }) => Promise<void>;
   onArchive?: () => Promise<void>;
+  /** Contenuto mostrato sopra i campi (es. i Saldi del Conto). */
+  header?: ReactNode;
 };
 
-export function AccountForm({ initial, submitLabel, onSubmit, onArchive }: Props) {
+export function AccountForm({ initial, submitLabel, onSubmit, onArchive, header }: Props) {
   const scheme = useColorScheme() ?? 'light';
   const colors = Colors[scheme];
   const [name, setName] = useState(initial?.name ?? '');
@@ -76,6 +78,7 @@ export function AccountForm({ initial, submitLabel, onSubmit, onArchive }: Props
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {header}
         <Text style={[styles.label, { color: colors.muted }]}>Nome</Text>
         <TextInput
           value={name}

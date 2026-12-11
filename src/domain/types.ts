@@ -49,3 +49,11 @@ export type Account = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type Balance = {
+  id: string;
+  accountId: string;
+  date: string;
+  amountCents: number;
+  note: string | null;
+};

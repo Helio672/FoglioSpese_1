@@ -4,21 +4,52 @@ import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View } fro
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { groupAccountsByKind } from '@/src/domain/accounts';
+import { accountValueAt, netWorthAt, todayDateString } from '@/src/domain/balances';
+import { formatEuroFromCents } from '@/src/domain/money';
+import { useTuttiISaldi } from '@/src/hooks/useBalances';
 import { useConti } from '@/src/hooks/useConti';
 
 export default function PatrimonioScreen() {
   const router = useRouter();
   const colors = Colors[useColorScheme() ?? 'light'];
   const { items, loading, error } = useConti();
+  const saldi = useTuttiISaldi();
+
+  const today = todayDateString();
+  const netWorth = netWorthAt(items, saldi.items, today);
+  const hasInvestments = items.some((account) => account.kind === 'investment');
 
   const sections = groupAccountsByKind(items).map((group) => ({
     title: group.title,
     data: group.accounts,
   }));
 
+  // Il Valore degli investimenti arriva con i Movimenti (Patrimonio 4/8).
+  function valueLabel(kind: string, accountId: string): string {
+    if (kind === 'investment') {
+      return '—';
+    }
+    const own = saldi.items.filter((balance) => balance.accountId === accountId);
+    const value = accountValueAt(own, today);
+    if (value == null) {
+      return 'Nessun saldo';
+    }
+    return formatEuroFromCents(kind === 'liability' ? -value : value);
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {error ? <Text style={[styles.errorText, { color: colors.danger }]}>{error}</Text> : null}
+      {saldi.error ? <Text style={[styles.errorText, { color: colors.danger }]}>{saldi.error}</Text> : null}
+      <View style={[styles.summary, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.summaryLabel, { color: colors.muted }]}>Net worth</Text>
+        <Text style={[styles.summaryValue, { color: colors.text }]}>{formatEuroFromCents(netWorth)}</Text>
+        {hasInvestments ? (
+          <Text style={[styles.summaryHint, { color: colors.muted }]}>
+            I conti di investimento non sono ancora inclusi.
+          </Text>
+        ) : null}
+      </View>
       {loading ? <ActivityIndicator color={colors.accent} style={styles.loader} /> : null}
 
       <SectionList
@@ -43,8 +74,9 @@ export default function PatrimonioScreen() {
             accessibilityLabel={`Conto ${item.name}. Tocca per modificarlo.`}
             style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
-            {/* Segnaposto: il Valore arriva con i Saldi (#16) e i Movimenti (#17). */}
-            <Text style={[styles.value, { color: colors.muted }]}>—</Text>
+            <Text style={[styles.value, { color: colors.muted }]}>
+              {valueLabel(item.kind, item.id)}
+            </Text>
           </Pressable>
         )}
       />
@@ -64,6 +96,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 16, paddingTop: 8 },
   loader: { marginVertical: 12 },
   errorText: { fontSize: 14, marginBottom: 8 },
+  summary: { borderRadius: 12, borderWidth: 1, padding: 16, marginBottom: 4 },
+  summaryLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
+  summaryValue: { fontSize: 32, fontWeight: '700' },
+  summaryHint: { fontSize: 12, marginTop: 4 },
   list: { gap: 10, paddingBottom: 96 },
   emptyText: { textAlign: 'center', marginTop: 32, fontSize: 15 },
   sectionTitle: {

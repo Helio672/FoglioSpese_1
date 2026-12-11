@@ -1,10 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { AccountForm } from '@/src/components/AccountForm';
 import { archiveAccount, renameAccount } from '@/src/data/accountRepository';
+import { deleteBalance } from '@/src/data/balanceRepository';
+import { accountValueAt, todayDateString } from '@/src/domain/balances';
+import { formatDateIt } from '@/src/domain/datetime';
+import { formatEuroFromCents } from '@/src/domain/money';
+import { useSaldiConto } from '@/src/hooks/useBalances';
 import { useAppDb } from '@/src/hooks/useAppDb';
 import { useConto } from '@/src/hooks/useConti';
 
@@ -14,6 +19,7 @@ export default function ModificaContoScreen() {
   const db = useAppDb();
   const colors = Colors[useColorScheme() ?? 'light'];
   const { item, loading, error } = useConto(id);
+  const saldi = useSaldiConto(id);
 
   if (loading) {
     return (
@@ -31,9 +37,69 @@ export default function ModificaContoScreen() {
     );
   }
 
+  const hasBalances = item.kind !== 'investment';
+  const isLiability = item.kind === 'liability';
+  const current = accountValueAt(saldi.items, todayDateString());
+
+  function confirmDeleteBalance(balanceId: string, date: string) {
+    Alert.alert('Elimina saldo', `Vuoi eliminare il saldo del ${formatDateIt(`${date}T00:00:00`)}?`, [
+      { text: 'Annulla', style: 'cancel' },
+      {
+        text: 'Elimina',
+        style: 'destructive',
+        onPress: () => {
+          void deleteBalance(db, item!.id, balanceId).catch((err: unknown) => {
+            Alert.alert('Eliminazione non riuscita', err instanceof Error ? err.message : 'Riprova.');
+          });
+        },
+      },
+    ]);
+  }
+
+  const header = hasBalances ? (
+    <View style={styles.balances}>
+      <Text style={[styles.sectionLabel, { color: colors.muted }]}>
+        {isLiability ? 'Debito residuo attuale' : 'Valore attuale'}
+      </Text>
+      <Text style={[styles.current, { color: colors.text }]}>
+        {current == null ? 'Nessun saldo' : formatEuroFromCents(current)}
+      </Text>
+      <Pressable
+        onPress={() => router.push(`/patrimonio/saldo/${item.id}`)}
+        accessibilityRole="button"
+        accessibilityLabel="Aggiorna saldo"
+        style={[styles.updateBtn, { backgroundColor: colors.accent }]}>
+        <Text style={styles.updateText}>Aggiorna saldo</Text>
+      </Pressable>
+      {saldi.error ? <Text style={{ color: colors.danger }}>{saldi.error}</Text> : null}
+      {saldi.items.length > 0 ? (
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>Storico saldi</Text>
+      ) : null}
+      {saldi.items.map((balance) => (
+        <Pressable
+          key={balance.id}
+          onLongPress={() => confirmDeleteBalance(balance.id, balance.date)}
+          accessibilityHint="Tieni premuto per eliminare"
+          style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontSize: 15 }}>{formatDateIt(`${balance.date}T00:00:00`)}</Text>
+            {balance.note ? <Text style={{ color: colors.muted, fontSize: 12 }}>{balance.note}</Text> : null}
+          </View>
+          <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>
+            {formatEuroFromCents(balance.amountCents)}
+          </Text>
+        </Pressable>
+      ))}
+      {saldi.items.length > 0 ? (
+        <Text style={{ color: colors.muted, fontSize: 12 }}>Tieni premuto un saldo per eliminarlo.</Text>
+      ) : null}
+    </View>
+  ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AccountForm
+        header={header}
         initial={item}
         submitLabel="Salva"
         onSubmit={async (input) => {
@@ -51,4 +117,17 @@ export default function ModificaContoScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  balances: { gap: 8, marginBottom: 12 },
+  sectionLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
+  current: { fontSize: 28, fontWeight: '700' },
+  updateBtn: { minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  updateText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    minHeight: 52,
+  },
 });

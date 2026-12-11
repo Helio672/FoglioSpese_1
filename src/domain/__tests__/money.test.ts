@@ -26,3 +26,12 @@ describe('parseEuroToCents', () => {
     expect(parseEuroToCents(centsToInput(1999))).toBe(1999);
   });
 });
+
+describe('parseEuroToCents con allowZero', () => {
+  it('rifiuta lo zero di default e lo accetta se richiesto', () => {
+    expect(parseEuroToCents('0')).toBeNull();
+    expect(parseEuroToCents('0,00', { allowZero: true })).toBe(0);
+    expect(parseEuroToCents('12,50', { allowZero: true })).toBe(1250);
+    expect(parseEuroToCents('-1', { allowZero: true })).toBeNull();
+  });
+});
