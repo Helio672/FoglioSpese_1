@@ -3,7 +3,12 @@ import { and, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@/src/db/types';
 import { notifyDbChanged } from '@/src/db/events';
 import { categories, expenses, subcategories } from '@/src/db/schema';
-import { currentMonthPrefix, startOfNextMonthPrefix } from '@/src/domain/datetime';
+import {
+  currentMonthPrefix,
+  isMonthPrefix,
+  nextMonthPrefix,
+  startOfNextMonthPrefix,
+} from '@/src/domain/datetime';
 import type { ExpenseFilter, ExpenseInput, ExpenseListItem } from '@/src/domain/types';
 
 function newId(): string {
@@ -19,6 +24,10 @@ function applyFilter(filter: ExpenseFilter): SQL | undefined {
   if (filter.month === 'current') {
     parts.push(gte(expenses.occurredAt, `${currentMonthPrefix()}-01`));
     parts.push(lt(expenses.occurredAt, `${startOfNextMonthPrefix()}-01`));
+  }
+  if (isMonthPrefix(filter.month)) {
+    parts.push(gte(expenses.occurredAt, `${filter.month}-01`));
+    parts.push(lt(expenses.occurredAt, `${nextMonthPrefix(filter.month)}-01`));
   }
   if (filter.categoryId) {
     parts.push(eq(expenses.categoryId, filter.categoryId));
@@ -60,6 +69,13 @@ export async function sumExpenses(db: AppDatabase, filter: ExpenseFilter): Promi
   const query = db.select({ total: sql<number>`coalesce(sum(${expenses.amountCents}), 0)` }).from(expenses);
   const [row] = where ? await query.where(where) : await query;
   return Number(row?.total ?? 0);
+}
+
+/** Mesi ('YYYY-MM') in cui esiste almeno una Spesa, dal più recente. */
+export async function listExpenseMonths(db: AppDatabase): Promise<string[]> {
+  const month = sql<string>`substr(${expenses.occurredAt}, 1, 7)`;
+  const rows = await db.selectDistinct({ month }).from(expenses).orderBy(desc(month));
+  return rows.map((row) => row.month);
 }
 
 export async function getExpense(db: AppDatabase, id: string): Promise<ExpenseListItem | null> {

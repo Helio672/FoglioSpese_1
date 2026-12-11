@@ -7,11 +7,12 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { ExpenseRow } from '@/src/components/ExpenseRow';
 import { SelectField } from '@/src/components/SelectField';
 import { deleteExpenses } from '@/src/data/expenseRepository';
+import { currentMonthPrefix, formatMonthIt } from '@/src/domain/datetime';
 import { formatEuroFromCents } from '@/src/domain/money';
 import type { ExpenseFilter } from '@/src/domain/types';
 import { useAppDb } from '@/src/hooks/useAppDb';
 import { useCatalogoCategorie } from '@/src/hooks/useCategorie';
-import { useSpese } from '@/src/hooks/useSpese';
+import { useMesiConSpese, useSpese } from '@/src/hooks/useSpese';
 
 export default function SpeseScreen() {
   const router = useRouter();
@@ -21,6 +22,9 @@ export default function SpeseScreen() {
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
   const catalog = useCatalogoCategorie();
+  const monthsWithExpenses = useMesiConSpese();
+  const currentMonth = currentMonthPrefix();
+  const specificMonths = monthsWithExpenses.filter((m) => m !== currentMonth);
 
   const filter = useMemo<ExpenseFilter>(
     () => ({
@@ -120,6 +124,7 @@ export default function SpeseScreen() {
         options={[
           { label: 'Mese corrente', value: 'current' },
           { label: 'Tutte', value: 'all' },
+          ...specificMonths.map((m) => ({ label: formatMonthIt(m), value: m })),
         ]}
       />
       <SelectField
