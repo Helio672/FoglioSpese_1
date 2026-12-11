@@ -53,6 +53,7 @@ type PriceSource = {
 - v1: solo inserimento manuale (nessuna implementazione remota).
 - Yahoo (ticket 7): implementazione validata prima dal prototipo `prototype/yahoo-quotes`. Errori di rete o di formato non bloccano mai l'app: si mostra l'ultima Quotazione nota e la sua data.
 - Aggiornamento (ticket 8): all'apertura della tab, se l'ultimo aggiornamento è di un altro giorno, e con pull-to-refresh; recupero dello storico mancante dal primo Movimento dello Strumento.
+  Implementato in `src/data/priceRefresh.ts`: un giro = una richiesta per Strumento con Simbolo (storico dal primo Movimento se mancano Quotazioni, altrimenti dall'ultima nota); un 429 ferma il giro; il giorno dell'ultimo aggiornamento è in `expo-sqlite/kv-store` e si registra solo se almeno uno Strumento è andato a buon fine. Nessuna cache delle risposte.
 
 ## Schermate (Expo Router, `app/`)
 

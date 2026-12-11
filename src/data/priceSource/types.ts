@@ -17,7 +17,11 @@ export type PriceSource = {
 
 /** Errore di rete o di formato: va mostrato come avviso, mai bloccare l'app. */
 export class PriceSourceError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** True per un 429: continuare a chiedere peggiora le cose, meglio fermarsi. */
+    readonly rateLimited = false,
+  ) {
     super(message);
     this.name = 'PriceSourceError';
   }
