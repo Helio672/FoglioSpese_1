@@ -1,6 +1,6 @@
 import { createAccount } from '@/src/data/accountRepository';
-import { createInstrument, getInstrument, listInstruments, updateInstrument } from '@/src/data/instrumentRepository';
-import { listAllPrices, listPrices, saveManualPrice, deletePrice } from '@/src/data/priceRepository';
+import { createInstrument, getInstrument, listInstruments, setPriceSymbol, updateInstrument } from '@/src/data/instrumentRepository';
+import { listAllPrices, listPrices, saveManualPrice, saveFetchedPrices, deletePrice } from '@/src/data/priceRepository';
 import {
   addTransaction,
   deleteTransaction,
@@ -261,5 +261,32 @@ describe('updateTransaction', () => {
         accountId: account, instrumentId: instrument, kind: 'income', date: '2026-01-10', amountCents: 1,
       }),
     ).rejects.toThrow('non trovato');
+  });
+});
+
+describe('Quotazioni automatiche', () => {
+  it('non sovrascrive una manuale, aggiorna una automatica', async () => {
+    const db = await setup();
+    const id = await createInstrument(db, { name: 'MSCI World', instrumentType: 'etf', isin: ISIN_A });
+    await saveManualPrice(db, { instrumentId: id, date: '2025-12-10', priceCents: 1000 });
+    await saveFetchedPrices(db, id, [
+      { date: '2025-12-10', priceCents: 2000 },
+      { date: '2025-12-11', priceCents: 3000 },
+    ]);
+    await saveFetchedPrices(db, id, [{ date: '2025-12-11', priceCents: 3100 }]);
+    const rows = await listPrices(db, id);
+    expect(rows.map((r) => [r.date, r.priceCents, r.source])).toEqual([
+      ['2025-12-11', 3100, 'yahoo'],
+      ['2025-12-10', 1000, 'manual'],
+    ]);
+  });
+
+  it('salva e cancella il Simbolo', async () => {
+    const db = await setup();
+    const id = await createInstrument(db, { name: 'MSCI World', instrumentType: 'etf', isin: ISIN_A });
+    await setPriceSymbol(db, id, ' swda.mi ');
+    expect((await getInstrument(db, id))?.priceSymbol).toBe('SWDA.MI');
+    await setPriceSymbol(db, id, '  ');
+    expect((await getInstrument(db, id))?.priceSymbol).toBeNull();
   });
 });

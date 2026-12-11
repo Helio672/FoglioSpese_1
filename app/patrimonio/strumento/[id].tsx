@@ -5,6 +5,7 @@ import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { InstrumentForm } from '@/src/components/InstrumentForm';
 import { PriceEntry } from '@/src/components/PriceEntry';
+import { PriceSourcePanel } from '@/src/components/PriceSourcePanel';
 import { updateInstrument } from '@/src/data/instrumentRepository';
 import { deletePrice, saveManualPrice } from '@/src/data/priceRepository';
 import { formatDateIt } from '@/src/domain/datetime';
@@ -62,6 +63,7 @@ export default function StrumentoScreen() {
       {latest ? (
         <Text style={{ color: colors.muted }}>del {formatDateIt(`${latest.date}T00:00:00`)}</Text>
       ) : null}
+      <PriceSourcePanel instrument={item} />
       <PriceEntry
         onSubmit={async ({ date, priceCents }) => {
           await saveManualPrice(db, { instrumentId: item.id, date, priceCents });
@@ -80,7 +82,7 @@ export default function StrumentoScreen() {
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.text, fontSize: 15 }}>{formatDateIt(`${price.date}T00:00:00`)}</Text>
             <Text style={{ color: colors.muted, fontSize: 12 }}>
-              {price.source === 'manual' ? 'Manuale' : 'Automatica'}
+              {price.source === 'manual' ? 'Manuale' : 'Yahoo Finance'}
             </Text>
           </View>
           <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>

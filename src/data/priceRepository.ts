@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import { notifyDbChanged } from '@/src/db/events';
 import { instruments, prices } from '@/src/db/schema';
@@ -58,5 +58,28 @@ export async function saveManualPrice(
 
 export async function deletePrice(db: AppDatabase, instrumentId: string, date: string): Promise<void> {
   await db.delete(prices).where(and(eq(prices.instrumentId, instrumentId), eq(prices.date, date)));
+  notifyDbChanged();
+}
+
+/**
+ * Salva Quotazioni scaricate da una Fonte automatica. Non sovrascrive mai una
+ * Quotazione manuale dello stesso giorno; aggiorna invece una automatica già presente.
+ */
+export async function saveFetchedPrices(
+  db: AppDatabase,
+  instrumentId: string,
+  points: { date: string; priceCents: number }[],
+): Promise<void> {
+  for (const point of points) {
+    if (!DATE_RE.test(point.date) || !Number.isInteger(point.priceCents) || point.priceCents <= 0) continue;
+    await db
+      .insert(prices)
+      .values({ instrumentId, date: point.date, priceCents: point.priceCents, source: 'yahoo' })
+      .onConflictDoUpdate({
+        target: [prices.instrumentId, prices.date],
+        set: { priceCents: point.priceCents },
+        setWhere: sql`${prices.source} = 'yahoo'`,
+      });
+  }
   notifyDbChanged();
 }
