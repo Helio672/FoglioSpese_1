@@ -85,7 +85,7 @@ export function NetWorthChart({ series, period }: Props) {
           activatePointersOnLongPress: false,
           pointerLabelComponent: (items: { value: number }[], _secondary: unknown, pointerIndex: number) => {
             const index = Math.min(data.dates.length - 1, Math.max(0, pointerIndex));
-            const cents = Math.round((data.values[index] + offset) * 100);
+            const cents = Math.round(data.values[index] * 100);
             return (
               <View style={[styles.tooltip, { backgroundColor: colors.background, borderColor: colors.border }]}>
                 <Text style={[styles.tooltipDate, { color: colors.muted }]}>{formatChartDate(data.dates[index])}</Text>

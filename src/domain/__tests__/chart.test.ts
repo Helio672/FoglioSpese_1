@@ -6,7 +6,7 @@ describe('toChartData', () => {
     expect(toChartData([{ date: '2026-01-01', valueCents: 100 }])).toBeNull();
   });
 
-  it('trasla i valori su un asse con estremi tondi', () => {
+  it('mantiene i valori reali: è il grafico a sottrarre l’origine dell’asse', () => {
     const data = toChartData([
       { date: '2026-01-01', valueCents: 505_700 },
       { date: '2026-01-02', valueCents: 612_000 },
@@ -14,8 +14,8 @@ describe('toChartData', () => {
     expect(data?.offset).toBe(5000);
     expect(data?.max).toBe(1500);
     expect(data?.sections).toBe(3);
-    expect(data?.values[0]).toBeCloseTo(57);
-    expect(data?.values[1]).toBeCloseTo(1120);
+    expect(data?.values[0]).toBeCloseTo(5057);
+    expect(data?.values[1]).toBeCloseTo(6120);
   });
 
   it('gestisce valori negativi e serie piatte', () => {
@@ -26,7 +26,20 @@ describe('toChartData', () => {
     expect(data).not.toBeNull();
     expect(data!.offset).toBeLessThanOrEqual(-50);
     expect(data!.max).toBeGreaterThan(0);
-    expect(data!.values.every((v) => v >= 0 && v <= data!.max)).toBe(true);
+    expect(data!.values.every((v) => v - data!.offset >= 0 && v - data!.offset <= data!.max)).toBe(true);
+  });
+});
+
+describe('toChartData con la libreria', () => {
+  it('un valore di 1600 € resta a 1600 € sull’asse (offset sottratto una sola volta)', () => {
+    const data = toChartData([
+      { date: '2026-01-01', valueCents: 100_000 },
+      { date: '2026-01-02', valueCents: 160_000 },
+    ])!;
+    // gifted-charts disegna a `value - yAxisOffset` su un asse alto `max`.
+    const drawn = data.values[1] - data.offset;
+    expect(data.offset + drawn).toBe(1600);
+    expect(drawn).toBeLessThanOrEqual(data.max);
   });
 });
 
