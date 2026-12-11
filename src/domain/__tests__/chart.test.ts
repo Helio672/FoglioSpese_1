@@ -36,8 +36,8 @@ describe('niceScale', () => {
       const scale = niceScale(min, max);
       expect(scale.min).toBeLessThanOrEqual(min);
       expect(scale.max).toBeGreaterThanOrEqual(max);
-      expect(scale.min % scale.step).toBe(0);
-      expect(scale.max % scale.step).toBe(0);
+      expect(Math.abs(scale.min % scale.step)).toBe(0);
+      expect(Math.abs(scale.max % scale.step)).toBe(0);
       expect(scale.sections).toBeGreaterThanOrEqual(1);
     }
     expect(niceScale(5057, 5390)).toMatchObject({ min: 5000, max: 5400, step: 100 });
