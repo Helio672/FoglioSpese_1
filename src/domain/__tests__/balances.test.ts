@@ -71,7 +71,7 @@ describe('netWorthAt', () => {
     expect(netWorthAt(accounts, [], '2026-06-01')).toBe(0);
   });
 
-  it('ignora i Conti di investimento (arrivano con i Movimenti)', () => {
+  it('senza Movimenti un Conto di investimento vale zero (i Saldi non lo riguardano)', () => {
     const balances = [balance('titoli', '2026-05-01', 99999)];
     expect(netWorthAt(accounts, balances, '2026-06-01')).toBe(0);
   });

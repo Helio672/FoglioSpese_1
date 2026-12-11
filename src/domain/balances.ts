@@ -1,4 +1,5 @@
-import type { Account, Balance } from '@/src/domain/types';
+import { investmentValueAt } from '@/src/domain/investments';
+import type { Account, Balance, Price, Transaction } from '@/src/domain/types';
 
 /** Date `YYYY-MM-DD` di oggi nel fuso locale. */
 export function todayDateString(now = new Date()): string {
@@ -22,15 +23,25 @@ export function accountValueAt(balances: Balance[], atDate: string): number | nu
   return latest ? latest.amountCents : null;
 }
 
+/** Movimenti e Quotazioni necessari a valutare i Conti di investimento. */
+export type InvestmentData = { transactions: Transaction[]; prices: Price[] };
+
 /**
- * Net worth a una data con le sole liquidità e passività: liquidità meno passività.
- * Un Conto senza Saldo vale zero. I Conti di investimento sono esclusi finché
- * non esistono i Movimenti (Patrimonio 4/8).
+ * Net worth a una data: liquidità più investimenti meno passività.
+ * Un Conto di liquidità o passività senza Saldo vale zero. Un Conto di investimento
+ * vale Σ quantità × ultima Quotazione nota (a costo se manca la Quotazione);
+ * senza `investments` i Movimenti sono considerati assenti.
  */
-export function netWorthAt(accounts: Account[], balances: Balance[], atDate: string): number {
+export function netWorthAt(
+  accounts: Account[],
+  balances: Balance[],
+  atDate: string,
+  investments: InvestmentData = { transactions: [], prices: [] },
+): number {
   let total = 0;
   for (const account of accounts) {
     if (account.kind === 'investment') {
+      total += investmentValueAt(account.id, investments.transactions, investments.prices, atDate).valueCents;
       continue;
     }
     const own = balances.filter((item) => item.accountId === account.id);
