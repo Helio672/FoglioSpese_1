@@ -56,6 +56,7 @@ function RootLayoutNav() {
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="spese/nuova" options={{ title: 'Nuova spesa' }} />
+        <Stack.Screen name="spese/importa" options={{ title: 'Importa spese da CSV' }} />
         <Stack.Screen name="spese/[id]" options={{ title: 'Modifica spesa' }} />
         <Stack.Screen name="categoria/[id]" options={{ title: 'Sottocategorie' }} />
         <Stack.Screen name="patrimonio/conti" options={{ title: 'Conti' }} />
