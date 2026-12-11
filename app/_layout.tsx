@@ -58,6 +58,14 @@ function RootLayoutNav() {
         <Stack.Screen name="spese/nuova" options={{ title: 'Nuova spesa' }} />
         <Stack.Screen name="spese/[id]" options={{ title: 'Modifica spesa' }} />
         <Stack.Screen name="categoria/[id]" options={{ title: 'Sottocategorie' }} />
+        <Stack.Screen name="patrimonio/conti" options={{ title: 'Conti' }} />
+        <Stack.Screen name="patrimonio/conto/nuovo" options={{ title: 'Nuovo conto' }} />
+        <Stack.Screen name="patrimonio/conto/[id]" options={{ title: 'Modifica conto' }} />
+        <Stack.Screen name="patrimonio/saldo/[contoId]" options={{ title: 'Aggiorna saldo' }} />
+        <Stack.Screen name="patrimonio/movimento/[contoId]" options={{ title: 'Nuovo movimento' }} />
+        <Stack.Screen name="patrimonio/movimento/modifica/[id]" options={{ title: 'Modifica movimento' }} />
+        <Stack.Screen name="patrimonio/strumento/nuovo" options={{ title: 'Nuovo strumento' }} />
+        <Stack.Screen name="patrimonio/strumento/[id]" options={{ title: 'Strumento' }} />
       </Stack>
     </ThemeProvider>
   );
