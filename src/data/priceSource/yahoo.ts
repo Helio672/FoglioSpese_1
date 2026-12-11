@@ -23,7 +23,7 @@ export function createYahooSource(fetchImpl: Fetch = fetch): PriceSource {
       throw new PriceSourceError('Rete non raggiungibile.');
     }
     if (response.status === 429) {
-      throw new PriceSourceError('Troppe richieste a Yahoo: riprova tra qualche minuto.');
+      throw new PriceSourceError('Troppe richieste a Yahoo: riprova tra qualche minuto.', true);
     }
     if (!response.ok && response.status !== 404) {
       throw new PriceSourceError(`Yahoo ha risposto con errore ${response.status}.`);

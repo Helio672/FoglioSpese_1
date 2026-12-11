@@ -1,12 +1,12 @@
 import type { Period, SeriesPoint } from '@/src/domain/networth';
 
 export type ChartData = {
-  /** Valori in euro, traslati di `offset` perché l'asse parta da un valore tondo. */
+  /** Valori reali in euro: è la libreria a sottrarre `offset` (prop `yAxisOffset`), quindi non vanno traslati qui. */
   values: number[];
   dates: string[];
-  /** Valore in euro dell'origine dell'asse (tondo); da sommare ai `values` per il valore reale. */
+  /** Valore in euro dell'origine dell'asse (tondo). */
   offset: number;
-  /** Altezza dell'asse in euro (`values` sta in [0, max]). */
+  /** Altezza dell'asse in euro: `values - offset` sta in [0, max]. */
   max: number;
   /** Numero di tacche dell'asse delle ordinate. */
   sections: number;
@@ -38,7 +38,7 @@ export function toChartData(series: SeriesPoint[]): ChartData | null {
   const euros = series.map((point) => point.valueCents / 100);
   const scale = niceScale(Math.min(...euros), Math.max(...euros));
   return {
-    values: euros.map((value) => value - scale.min),
+    values: euros,
     dates: series.map((point) => point.date),
     offset: scale.min,
     max: scale.max - scale.min,

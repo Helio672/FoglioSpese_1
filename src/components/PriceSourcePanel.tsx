@@ -3,14 +3,12 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
-import { createYahooSource } from '@/src/data/priceSource/yahoo';
+import { priceSource as source } from '@/src/data/priceSource/instance';
 import type { SymbolCandidate } from '@/src/data/priceSource/types';
 import { saveFetchedPrices } from '@/src/data/priceRepository';
 import { setPriceSymbol } from '@/src/data/instrumentRepository';
 import { useAppDb } from '@/src/hooks/useAppDb';
 import type { Instrument } from '@/src/domain/types';
-
-const source = createYahooSource();
 
 /** Simbolo dello Strumento + azioni "Cerca simbolo" e "Aggiorna prezzo" (Fonte Yahoo). */
 export function PriceSourcePanel({ instrument }: { instrument: Instrument }) {

@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -16,6 +16,11 @@ import {
   stepForPeriod,
   type Period,
 } from '@/src/domain/networth';
+import { refreshAndRecord, refreshIfNewDay, type RefreshResult } from '@/src/data/priceRefresh';
+import { priceSource } from '@/src/data/priceSource/instance';
+import { kvRefreshStore } from '@/src/data/refreshStore';
+import { formatDateIt, toLocalDateTimeString } from '@/src/domain/datetime';
+import { useAppDb } from '@/src/hooks/useAppDb';
 import { Chips } from '@/src/components/Chips';
 import { NetWorthChart } from '@/src/components/NetWorthChart';
 import { useTuttiISaldi } from '@/src/hooks/useBalances';
@@ -33,6 +38,7 @@ function formatSignedPercent(percent: number): string {
 
 export default function PatrimonioScreen() {
   const router = useRouter();
+  const db = useAppDb();
   const colors = Colors[useColorScheme() ?? 'light'];
   const { items, loading, error } = useConti();
   const saldi = useTuttiISaldi();
@@ -40,6 +46,40 @@ export default function PatrimonioScreen() {
   const quotazioni = useTutteLeQuotazioni();
 
   const today = todayDateString();
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [lastRefresh, setLastRefresh] = useState<string | null>(() => kvRefreshStore.getLastRefreshDate());
+  const running = useRef(false);
+
+  const runRefresh = useCallback(
+    async (force: boolean) => {
+      if (running.current) return;
+      running.current = true;
+      setRefreshing(true);
+      try {
+        const now = toLocalDateTimeString(new Date());
+        const result: RefreshResult | null = force
+          ? await refreshAndRecord(db, priceSource, kvRefreshStore, now)
+          : await refreshIfNewDay(db, priceSource, kvRefreshStore, now);
+        if (result) setWarnings(result.warnings);
+        setLastRefresh(kvRefreshStore.getLastRefreshDate());
+      } catch {
+        setWarnings(['Aggiornamento delle quotazioni non riuscito.']);
+      } finally {
+        running.current = false;
+        setRefreshing(false);
+      }
+    },
+    [db],
+  );
+
+  // All'apertura della tab: parte solo se l'ultimo aggiornamento è di un altro giorno.
+  useFocusEffect(
+    useCallback(() => {
+      void runRefresh(false);
+    }, [runRefresh]),
+  );
   const investments = { transactions: movimenti.data, prices: quotazioni.data };
   const netWorth = netWorthAt(items, saldi.items, today, investments);
 
@@ -66,6 +106,13 @@ export default function PatrimonioScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => void runRefresh(true)}
+          tintColor={colors.accent}
+        />
+      }
       contentContainerStyle={styles.container}>
       {[error, saldi.error, movimenti.error, quotazioni.error].map((message) =>
         message ? (
@@ -74,6 +121,11 @@ export default function PatrimonioScreen() {
           </Text>
         ) : null,
       )}
+      {warnings.map((message) => (
+        <Text key={message} style={[styles.errorText, { color: colors.danger }]}>
+          {message} Restano valide le ultime quotazioni note.
+        </Text>
+      ))}
       <View style={[styles.summary, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.summaryLabel, { color: colors.muted }]}>Net worth</Text>
         <Text style={[styles.summaryValue, { color: colors.text }]}>{formatEuroFromCents(netWorth)}</Text>
@@ -98,6 +150,11 @@ export default function PatrimonioScreen() {
           </Text>
         </View>
       ) : null}
+      <Text style={[styles.detail, { color: colors.muted }]}>
+        {lastRefresh
+          ? `Quotazioni aggiornate il ${formatDateIt(lastRefresh)}${lastRefresh.includes('T') ? ` alle ${lastRefresh.slice(11, 16)}` : ''}`
+          : 'Quotazioni non ancora aggiornate automaticamente'}
+      </Text>
       {loading ? <ActivityIndicator color={colors.accent} style={styles.loader} /> : null}
 
       <Pressable
