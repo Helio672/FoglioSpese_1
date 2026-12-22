@@ -14,6 +14,15 @@ Raggruppamento di primo livello delle Spese (es. "Casa", "Trasporti"), gestibile
 **Sottocategoria**:
 Suddivisione di una Categoria; ogni Spesa ne ha esattamente una.
 
+**Notifica bancaria**:
+Una notifica Android di una **Fonte** che annuncia un pagamento. Si legge dalla tendina solo quando l'utente lo chiede, e il suo testo non viene salvato.
+
+**Fonte**:
+Un'app di pagamento le cui Notifiche bancarie l'app sa leggere: Google Wallet, PayPal, Intesa Sanpaolo, Fineco.
+
+**Movimento rilevato**:
+Un pagamento riconosciuto in una o più Notifiche bancarie, mostrato in anteprima. Diventa Spesa solo dopo la conferma.
+
 ## Patrimonio
 
 **Patrimonio**:

@@ -43,6 +43,24 @@ function newId(prefix: string): string {
   return `${prefix}-${Date.now()}-${counter}-${Math.random().toString(16).slice(2)}`;
 }
 
+type Transaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0];
+
+/** Id della Sottocategoria "Altro" della Categoria, creata se manca. */
+export function ensureDefaultSubcategory(tx: Transaction, categoryId: string): string {
+  const subs = tx.select().from(subcategories).where(eq(subcategories.categoryId, categoryId)).all();
+  const found = subs.find(
+    (sub) => sub.name.trim().toLowerCase() === DEFAULT_SUBCATEGORY_NAME.toLowerCase(),
+  );
+  if (found) {
+    return found.id;
+  }
+  const id = newId('sub');
+  tx.insert(subcategories)
+    .values({ id, categoryId, name: DEFAULT_SUBCATEGORY_NAME, sortOrder: subs.length })
+    .run();
+  return id;
+}
+
 /**
  * Salva le righe in un'unica transazione: o entrano tutte o nessuna.
  * Le categorie mancanti vengono create, e ogni Spesa va nella Sottocategoria
@@ -75,26 +93,7 @@ export async function importExpenses(db: AppDatabase, rows: ImportRow[]): Promis
 
       let subId = defaultSub.get(categoryId);
       if (!subId) {
-        const subs = tx
-          .select()
-          .from(subcategories)
-          .where(eq(subcategories.categoryId, categoryId))
-          .all();
-        const found = subs.find(
-          (sub) => sub.name.trim().toLowerCase() === DEFAULT_SUBCATEGORY_NAME.toLowerCase(),
-        );
-        subId = found?.id;
-        if (!subId) {
-          subId = newId('sub');
-          tx.insert(subcategories)
-            .values({
-              id: subId,
-              categoryId,
-              name: DEFAULT_SUBCATEGORY_NAME,
-              sortOrder: subs.length,
-            })
-            .run();
-        }
+        subId = ensureDefaultSubcategory(tx, categoryId);
         defaultSub.set(categoryId, subId);
       }
 
