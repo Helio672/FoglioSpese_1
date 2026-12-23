@@ -1,11 +1,12 @@
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   TextInput,
@@ -15,6 +16,7 @@ import {
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { SelectField } from '@/src/components/SelectField';
+import { useKeyboardInset } from '@/src/hooks/useKeyboardInset';
 import { combineDateAndTime, formatDateIt, formatTimeHHmm, isValidHHmm, parseLocalDateTime } from '@/src/domain/datetime';
 import { centsToInput, parseEuroToCents } from '@/src/domain/money';
 import type { Category, ExpenseInput, ExpenseListItem, Subcategory } from '@/src/domain/types';
@@ -48,6 +50,17 @@ export function ExpenseForm({
   const [timeError, setTimeError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const { ref: containerRef, inset: keyboardInset } = useKeyboardInset();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const noteFocused = useRef(false);
+
+  // La nota è in fondo al form: scorrendo fin lì resta sopra la tastiera.
+  function showNote() {
+    if (noteFocused.current) {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }
+  }
 
   const subs = useMemo(() => subcategoriesByCategory(categoryId), [categoryId, subcategoriesByCategory]);
 
@@ -115,103 +128,116 @@ export function ExpenseForm({
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.label, { color: colors.muted }]}>Importo (EUR)</Text>
-        <TextInput
-          value={amount}
-          onChangeText={setAmount}
-          keyboardType="decimal-pad"
-          placeholder="0,00"
-          placeholderTextColor={colors.muted}
-          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]}
-        />
-
-        <Text style={[styles.label, { color: colors.muted }]}>Data</Text>
-        <Pressable
-          onPress={() => setShowCalendar(true)}
-          style={[styles.input, styles.pressable, { borderColor: colors.border, backgroundColor: colors.card }]}>
-          <Text style={{ color: colors.text, fontSize: 16 }}>{formatDateIt(date)}</Text>
-        </Pressable>
-        {showCalendar ? (
-          <DateTimePicker value={date} mode="date" display="calendar" onChange={onDateChange} />
-        ) : null}
-
-        <Text style={[styles.label, { color: colors.muted }]}>Ora</Text>
-        <View style={styles.timeRow}>
+      <View ref={containerRef} collapsable={false} style={{ flex: 1, paddingBottom: keyboardInset }}>
+        <ScrollView
+          ref={scrollRef}
+          onLayout={showNote}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled">
+          <Text style={[styles.label, { color: colors.muted }]}>Importo (EUR)</Text>
           <TextInput
-            value={time}
-            onChangeText={(value) => {
-              setTime(value);
-              setTimeError(null);
-            }}
-            placeholder="HH:mm"
+            value={amount}
+            onChangeText={setAmount}
+            keyboardType="decimal-pad"
+            placeholder="0,00"
             placeholderTextColor={colors.muted}
-            keyboardType="numbers-and-punctuation"
+            style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]}
+          />
+
+          <Text style={[styles.label, { color: colors.muted }]}>Data</Text>
+          <Pressable
+            onPress={() => setShowCalendar(true)}
+            style={[styles.input, styles.pressable, { borderColor: colors.border, backgroundColor: colors.card }]}>
+            <Text style={{ color: colors.text, fontSize: 16 }}>{formatDateIt(date)}</Text>
+          </Pressable>
+          {showCalendar ? (
+            <DateTimePicker value={date} mode="date" display="calendar" onChange={onDateChange} />
+          ) : null}
+
+          <Text style={[styles.label, { color: colors.muted }]}>Ora</Text>
+          <View style={styles.timeRow}>
+            <TextInput
+              value={time}
+              onChangeText={(value) => {
+                setTime(value);
+                setTimeError(null);
+              }}
+              placeholder="HH:mm"
+              placeholderTextColor={colors.muted}
+              keyboardType="numbers-and-punctuation"
+              style={[
+                styles.input,
+                styles.timeInput,
+                { color: colors.text, borderColor: timeError ? colors.danger : colors.border, backgroundColor: colors.card },
+              ]}
+            />
+            <Pressable
+              onPress={() => {
+                setTime(formatTimeHHmm(new Date()));
+                setTimeError(null);
+              }}
+              style={[styles.nowBtn, { borderColor: colors.accent }]}>
+              <Text style={{ color: colors.accent, fontWeight: '700' }}>Adesso</Text>
+            </Pressable>
+          </View>
+          {timeError ? <Text style={[styles.error, { color: colors.danger }]}>{timeError}</Text> : null}
+          <Text style={[styles.hint, { color: colors.muted }]}>
+            Lascia vuoto per usare l&apos;ora attuale al salvataggio.
+          </Text>
+
+          <SelectField
+            label="Categoria"
+            selectedValue={categoryId}
+            onValueChange={setCategoryId}
+            options={categories.map((category) => ({ label: category.name, value: category.id }))}
+          />
+          <SelectField
+            label="Sottocategoria"
+            selectedValue={activeSubcategoryId}
+            onValueChange={setSubcategoryId}
+            enabled={subs.length > 0}
+            options={subs.map((sub) => ({ label: sub.name, value: sub.id }))}
+          />
+
+          <Text style={[styles.label, { color: colors.muted }]}>Nota (opzionale)</Text>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            onFocus={() => {
+              noteFocused.current = true;
+              showNote();
+            }}
+            onBlur={() => {
+              noteFocused.current = false;
+            }}
+            placeholder="Dettaglio"
+            placeholderTextColor={colors.muted}
+            multiline
             style={[
               styles.input,
-              styles.timeInput,
-              { color: colors.text, borderColor: timeError ? colors.danger : colors.border, backgroundColor: colors.card },
+              styles.note,
+              { color: colors.text, borderColor: colors.border, backgroundColor: colors.card },
             ]}
           />
+
+          {formError ? <Text style={[styles.error, { color: colors.danger }]}>{formError}</Text> : null}
+
           <Pressable
             onPress={() => {
-              setTime(formatTimeHHmm(new Date()));
-              setTimeError(null);
+              void handleSave();
             }}
-            style={[styles.nowBtn, { borderColor: colors.accent }]}>
-            <Text style={{ color: colors.accent, fontWeight: '700' }}>Adesso</Text>
+            disabled={saving}
+            style={[styles.save, { backgroundColor: colors.accent, opacity: saving ? 0.6 : 1 }]}>
+            <Text style={styles.saveText}>{saving ? 'Salvataggio…' : submitLabel}</Text>
           </Pressable>
-        </View>
-        {timeError ? <Text style={[styles.error, { color: colors.danger }]}>{timeError}</Text> : null}
-        <Text style={[styles.hint, { color: colors.muted }]}>
-          Lascia vuoto per usare l&apos;ora attuale al salvataggio.
-        </Text>
 
-        <SelectField
-          label="Categoria"
-          selectedValue={categoryId}
-          onValueChange={setCategoryId}
-          options={categories.map((category) => ({ label: category.name, value: category.id }))}
-        />
-        <SelectField
-          label="Sottocategoria"
-          selectedValue={activeSubcategoryId}
-          onValueChange={setSubcategoryId}
-          enabled={subs.length > 0}
-          options={subs.map((sub) => ({ label: sub.name, value: sub.id }))}
-        />
-
-        <Text style={[styles.label, { color: colors.muted }]}>Nota (opzionale)</Text>
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          placeholder="Dettaglio"
-          placeholderTextColor={colors.muted}
-          multiline
-          style={[
-            styles.input,
-            styles.note,
-            { color: colors.text, borderColor: colors.border, backgroundColor: colors.card },
-          ]}
-        />
-
-        {formError ? <Text style={[styles.error, { color: colors.danger }]}>{formError}</Text> : null}
-
-        <Pressable
-          onPress={() => {
-            void handleSave();
-          }}
-          disabled={saving}
-          style={[styles.save, { backgroundColor: colors.accent, opacity: saving ? 0.6 : 1 }]}>
-          <Text style={styles.saveText}>{saving ? 'Salvataggio…' : submitLabel}</Text>
-        </Pressable>
-
-        {onDelete ? (
-          <Pressable onPress={confirmDelete} style={styles.deleteBtn}>
-            <Text style={{ color: colors.danger, fontWeight: '700' }}>Elimina spesa</Text>
-          </Pressable>
-        ) : null}
-      </ScrollView>
+          {onDelete ? (
+            <Pressable onPress={confirmDelete} style={styles.deleteBtn}>
+              <Text style={{ color: colors.danger, fontWeight: '700' }}>Elimina spesa</Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
