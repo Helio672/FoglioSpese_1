@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import {
   FlatList,
   Modal,
@@ -19,6 +19,8 @@ type Props = {
   onValueChange: (value: string) => void;
   options: Option[];
   enabled?: boolean;
+  /** Sostituisce etichetta e casella con un altro elemento che apre la stessa scelta. */
+  renderTrigger?: (open: () => void, accessibilityLabel: string) => ReactNode;
 };
 
 export function SelectField({
@@ -27,6 +29,7 @@ export function SelectField({
   onValueChange,
   options,
   enabled = true,
+  renderTrigger,
 }: Props) {
   const scheme = useColorScheme() ?? 'light';
   const colors = Colors[scheme];
@@ -37,29 +40,37 @@ export function SelectField({
     [options, selectedValue]
   );
 
+  const accessibilityLabel = `${label}: ${selectedOption?.label ?? 'Seleziona'}`;
+
   return (
-    <View style={styles.wrap}>
-      <Text style={[styles.label, { color: colors.muted }]}>{label}</Text>
-      <Pressable
-        disabled={!enabled}
-        onPress={() => setOpen(true)}
-        accessibilityRole="combobox"
-        accessibilityLabel={`${label}: ${selectedOption?.label ?? 'Seleziona'}`}
-        style={({ pressed }) => [
-          styles.triggerBox,
-          {
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-            opacity: enabled ? (pressed ? 0.8 : 1) : 0.5,
-          },
-        ]}>
-        <Text
-          numberOfLines={1}
-          style={[styles.triggerText, { color: colors.text }]}>
-          {selectedOption ? selectedOption.label : 'Seleziona...'}
-        </Text>
-        <Text style={[styles.chevron, { color: colors.muted }]}>▼</Text>
-      </Pressable>
+    <View style={renderTrigger ? styles.customWrap : styles.wrap}>
+      {renderTrigger ? (
+        renderTrigger(() => setOpen(true), accessibilityLabel)
+      ) : (
+        <>
+          <Text style={[styles.label, { color: colors.muted }]}>{label}</Text>
+          <Pressable
+            disabled={!enabled}
+            onPress={() => setOpen(true)}
+            accessibilityRole="combobox"
+            accessibilityLabel={accessibilityLabel}
+            style={({ pressed }) => [
+              styles.triggerBox,
+              {
+                borderColor: colors.border,
+                backgroundColor: colors.card,
+                opacity: enabled ? (pressed ? 0.8 : 1) : 0.5,
+              },
+            ]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.triggerText, { color: colors.text }]}>
+              {selectedOption ? selectedOption.label : 'Seleziona...'}
+            </Text>
+            <Text style={[styles.chevron, { color: colors.muted }]}>▼</Text>
+          </Pressable>
+        </>
+      )}
 
       <Modal
         visible={open}
@@ -146,6 +157,9 @@ export function SelectField({
 const styles = StyleSheet.create({
   wrap: {
     gap: 6,
+  },
+  customWrap: {
+    flexShrink: 1,
   },
   label: {
     fontSize: 13,
