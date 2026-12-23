@@ -6,10 +6,8 @@ import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { AddMenu } from '@/src/components/AddMenu';
 import { ExpenseRow } from '@/src/components/ExpenseRow';
-import { SelectField } from '@/src/components/SelectField';
+import { FilterSummary } from '@/src/components/FilterSummary';
 import { deleteExpenses } from '@/src/data/expenseRepository';
-import { currentMonthPrefix, formatMonthIt } from '@/src/domain/datetime';
-import { formatEuroFromCents } from '@/src/domain/money';
 import type { ExpenseFilter } from '@/src/domain/types';
 import { useAppDb } from '@/src/hooks/useAppDb';
 import { useCatalogoCategorie } from '@/src/hooks/useCategorie';
@@ -24,8 +22,6 @@ export default function SpeseScreen() {
   const [subcategoryId, setSubcategoryId] = useState('');
   const catalog = useCatalogoCategorie();
   const monthsWithExpenses = useMesiConSpese();
-  const currentMonth = currentMonthPrefix();
-  const specificMonths = monthsWithExpenses.filter((m) => m !== currentMonth);
 
   const filter = useMemo<ExpenseFilter>(
     () => ({
@@ -90,14 +86,26 @@ export default function SpeseScreen() {
       ],
     );
   }
+
   const subs = categoryId ? catalog.subcategoriesByCategory(categoryId) : [];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.totalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.totalLabel, { color: colors.muted }]}>Totale filtro</Text>
-        <Text style={[styles.totalValue, { color: colors.text }]}>{formatEuroFromCents(totalCents)}</Text>
-      </View>
+      <FilterSummary
+        totalCents={totalCents}
+        month={month}
+        onMonthChange={setMonth}
+        monthsWithExpenses={monthsWithExpenses}
+        categoryId={categoryId}
+        onCategoryChange={(value) => {
+          setCategoryId(value);
+          setSubcategoryId('');
+        }}
+        categories={catalog.items}
+        subcategoryId={subcategoryId}
+        onSubcategoryChange={setSubcategoryId}
+        subcategories={subs}
+      />
 
       {selecting ? (
         <View style={[styles.selectionBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -117,45 +125,6 @@ export default function SpeseScreen() {
           </Pressable>
         </View>
       ) : null}
-
-      <SelectField
-        label="Periodo"
-        selectedValue={month}
-        onValueChange={(value) => setMonth(value as ExpenseFilter['month'])}
-        options={[
-          { label: 'Mese corrente', value: 'current' },
-          { label: 'Tutte', value: 'all' },
-          ...specificMonths.map((m) => ({ label: formatMonthIt(m), value: m })),
-        ]}
-      />
-      <SelectField
-        label="Categoria"
-        selectedValue={categoryId}
-        onValueChange={(value) => {
-          setCategoryId(value);
-          setSubcategoryId('');
-        }}
-        options={[
-          { label: 'Tutte', value: '' },
-          ...catalog.items.map((category) => ({
-            label: category.name,
-            value: category.id,
-          })),
-        ]}
-      />
-      <SelectField
-        label="Sottocategoria"
-        selectedValue={subcategoryId}
-        onValueChange={setSubcategoryId}
-        enabled={Boolean(categoryId)}
-        options={[
-          {
-            label: categoryId ? 'Tutte' : 'Scegli prima una categoria',
-            value: '',
-          },
-          ...subs.map((sub) => ({ label: sub.name, value: sub.id })),
-        ]}
-      />
 
       {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
       {loading ? <ActivityIndicator color={colors.accent} /> : null}
@@ -209,20 +178,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     gap: 8,
-  },
-  totalCard: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-  },
-  totalLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  totalValue: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginTop: 4,
   },
   selectionBar: {
     flexDirection: 'row',
