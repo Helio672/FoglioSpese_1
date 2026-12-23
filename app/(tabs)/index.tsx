@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View }
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
+import { AddMenu } from '@/src/components/AddMenu';
 import { ExpenseRow } from '@/src/components/ExpenseRow';
 import { SelectField } from '@/src/components/SelectField';
 import { deleteExpenses } from '@/src/data/expenseRepository';
@@ -117,14 +118,6 @@ export default function SpeseScreen() {
         </View>
       ) : null}
 
-      <Pressable
-        onPress={() => router.push('/spese/notifiche')}
-        accessibilityRole="button"
-        style={[styles.notificationsBtn, { borderColor: colors.accent }]}
-      >
-        <Text style={{ color: colors.accent, fontWeight: '700' }}>Leggi pagamenti dalle notifiche</Text>
-      </Pressable>
-
       <SelectField
         label="Periodo"
         selectedValue={month}
@@ -204,12 +197,7 @@ export default function SpeseScreen() {
           <Text style={styles.fabText}>Elimina ({selectedIds.size})</Text>
         </Pressable>
       ) : (
-        <Pressable
-          onPress={() => router.push('/spese/nuova')}
-          style={[styles.fab, { backgroundColor: colors.accent }]}
-        >
-          <Text style={styles.fabText}>+ Nuova spesa</Text>
-        </Pressable>
+        <AddMenu />
       )}
     </View>
   );
@@ -235,13 +223,6 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     marginTop: 4,
-  },
-  notificationsBtn: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   selectionBar: {
     flexDirection: 'row',
