@@ -101,10 +101,19 @@ CREATE TABLE balances (
 CREATE UNIQUE INDEX idx_balances_account_date ON balances(account_id, date);
 `;
 
+const MIGRATION_V3 = `
+CREATE TABLE notification_imports (
+  fingerprint TEXT PRIMARY KEY NOT NULL,
+  expense_id TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+`;
+
 /** Elenco ordinato delle migrazioni. Una migrazione rilasciata non si modifica: se ne aggiunge un'altra. */
 export const MIGRATIONS: Migration[] = [
   { version: 1, sql: MIGRATION_V1 },
   { version: 2, sql: MIGRATION_V2 },
+  { version: 3, sql: MIGRATION_V3 },
 ];
 
 async function readUserVersion(sqlite: SQLiteDatabase): Promise<number> {

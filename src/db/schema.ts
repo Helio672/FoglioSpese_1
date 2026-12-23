@@ -40,6 +40,13 @@ export const expenses = sqliteTable('expenses', {
   updatedAt: text('updated_at').notNull(),
 });
 
+/** Notifiche già diventate Spesa: solo un'impronta (app, ora, importo), mai il testo. */
+export const notificationImports = sqliteTable('notification_imports', {
+  fingerprint: text('fingerprint').primaryKey(),
+  expenseId: text('expense_id').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
 export const accounts = sqliteTable('accounts', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),

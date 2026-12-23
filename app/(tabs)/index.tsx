@@ -117,6 +117,14 @@ export default function SpeseScreen() {
         </View>
       ) : null}
 
+      <Pressable
+        onPress={() => router.push('/spese/notifiche')}
+        accessibilityRole="button"
+        style={[styles.notificationsBtn, { borderColor: colors.accent }]}
+      >
+        <Text style={{ color: colors.accent, fontWeight: '700' }}>Leggi pagamenti dalle notifiche</Text>
+      </Pressable>
+
       <SelectField
         label="Periodo"
         selectedValue={month}
@@ -227,6 +235,13 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     marginTop: 4,
+  },
+  notificationsBtn: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   selectionBar: {
     flexDirection: 'row',

@@ -1,9 +1,11 @@
 import { SymbolView } from 'expo-symbols';
 import { Tabs } from 'expo-router';
+import { Platform } from 'react-native';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { ExportButton } from '@/src/components/ExportButton';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme() ?? 'light';
@@ -23,6 +25,8 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Spese',
+          // Il selettore di cartelle non esiste sul web.
+          headerRight: Platform.OS === 'web' ? undefined : () => <ExportButton />,
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: 'list.bullet', android: 'list', web: 'list' }}
