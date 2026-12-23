@@ -3,7 +3,12 @@ import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
-import { exportExpenses } from '@/src/data/exportExpenses';
+import {
+  exportExpenses,
+  exportToNewFolder,
+  forgetExportFolder,
+  type ExportResult,
+} from '@/src/data/exportExpenses';
 import { useAppDb } from '@/src/hooks/useAppDb';
 
 /** Pulsante nell'intestazione della tab Spese. */
@@ -13,18 +18,36 @@ export function ExportButton() {
   const colors = Colors[scheme];
   const [busy, setBusy] = useState(false);
 
-  async function run() {
+  function report(result: ExportResult) {
+    if (result.status === 'empty') {
+      Alert.alert('Niente da esportare', 'Non ci sono ancora spese.');
+    } else if (result.status === 'needs-folder') {
+      // Il selettore di Android non ha un tasto per chiuderlo: si avvisa prima di aprirlo.
+      Alert.alert(
+        'Scegli la cartella',
+        'Si apre il selettore di Android: entra in una cartella (es. Documenti) e conferma. La scegli solo questa volta.',
+        [
+          { text: 'Annulla', style: 'cancel' },
+          { text: 'Scegli', onPress: () => void run(exportToNewFolder) },
+        ],
+      );
+    } else if (result.status === 'saved') {
+      Alert.alert(
+        'Export completato',
+        `${result.count} ${result.count === 1 ? 'spesa salvata' : 'spese salvate'} in ${result.fileName}, nella cartella che hai scelto.`,
+        [
+          // La nuova cartella si sceglie al prossimo export.
+          { text: 'Cambia cartella', onPress: forgetExportFolder },
+          { text: 'OK' },
+        ],
+      );
+    }
+  }
+
+  async function run(action: typeof exportExpenses) {
     setBusy(true);
     try {
-      const result = await exportExpenses(db);
-      if (result.status === 'empty') {
-        Alert.alert('Niente da esportare', 'Non ci sono ancora spese.');
-      } else if (result.status === 'saved') {
-        Alert.alert(
-          'Export completato',
-          `${result.count} ${result.count === 1 ? 'spesa salvata' : 'spese salvate'} in ${result.fileName}, nella cartella che hai scelto.`,
-        );
-      }
+      report(await action(db));
     } catch (err) {
       Alert.alert('Export non riuscito', err instanceof Error ? err.message : 'Errore sconosciuto.');
     } finally {
@@ -34,7 +57,7 @@ export function ExportButton() {
 
   return (
     <Pressable
-      onPress={run}
+      onPress={() => void run(exportExpenses)}
       disabled={busy}
       accessibilityRole="button"
       accessibilityLabel="Esporta tutte le spese in CSV"
