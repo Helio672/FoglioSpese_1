@@ -2,7 +2,7 @@ import { MIGRATIONS, migrate } from '@/src/db/migrate';
 import { createTestDatabase } from '@/src/db/testing/testDatabase';
 
 describe('migrate', () => {
-  it('su un database vuoto crea lo schema e porta user_version a 1', async () => {
+  it('su un database vuoto crea lo schema e porta user_version all’ultima versione', async () => {
     const db = createTestDatabase();
 
     await migrate(db.sqlite);
@@ -10,7 +10,7 @@ describe('migrate', () => {
     expect(db.tables()).toEqual(
       expect.arrayContaining(['categories', 'subcategories', 'expenses']),
     );
-    expect(db.userVersion()).toBe(2);
+    expect(db.userVersion()).toBe(MIGRATIONS.length);
   });
 
   it('su un database vuoto crea le tabelle del Patrimonio (v2)', async () => {
@@ -23,7 +23,7 @@ describe('migrate', () => {
     );
   });
 
-  it('su un database esistente con user_version 0 conserva le spese e porta a 2', async () => {
+  it('su un database esistente con user_version 0 conserva le spese e la porta all’ultima versione', async () => {
     const db = createTestDatabase();
     db.exec(`
       CREATE TABLE categories (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
@@ -40,10 +40,10 @@ describe('migrate', () => {
     expect(db.all<{ id: string; amount_cents: number }>('SELECT id, amount_cents FROM expenses')).toEqual([
       { id: 'e1', amount_cents: 85000 },
     ]);
-    expect(db.userVersion()).toBe(2);
+    expect(db.userVersion()).toBe(MIGRATIONS.length);
   });
 
-  it('un database v1 con spese migra a v2 senza perdere le spese', async () => {
+  it('un database v1 con spese migra all’ultima versione senza perdere le spese', async () => {
     const db = createTestDatabase();
     await migrate(db.sqlite, MIGRATIONS.filter((migration) => migration.version === 1));
     expect(db.userVersion()).toBe(1);
@@ -55,7 +55,7 @@ describe('migrate', () => {
 
     await migrate(db.sqlite);
 
-    expect(db.userVersion()).toBe(2);
+    expect(db.userVersion()).toBe(MIGRATIONS.length);
     expect(db.tables()).toEqual(expect.arrayContaining(['accounts', 'balances']));
     expect(
       db.all<{ id: string; amount_cents: number; note: string }>(
@@ -74,7 +74,7 @@ describe('migrate', () => {
     await migrate(db.sqlite);
 
     expect(db.all('SELECT id FROM categories')).toHaveLength(1);
-    expect(db.userVersion()).toBe(2);
+    expect(db.userVersion()).toBe(MIGRATIONS.length);
   });
 
   it('applica solo le migrazioni successive alla versione corrente, in ordine', async () => {
