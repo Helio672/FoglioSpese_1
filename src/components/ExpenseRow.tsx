@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
-import { formatDateIt, formatTimeHHmm, parseLocalDateTime } from '@/src/domain/datetime';
+import { formatTimeHHmm, parseLocalDateTime } from '@/src/domain/datetime';
 import { formatEuroFromCents } from '@/src/domain/money';
 import type { ExpenseListItem } from '@/src/domain/types';
 
@@ -12,12 +12,18 @@ type Props = {
   onLongPress?: () => void;
   /** undefined = modalità normale; true/false = modalità selezione. */
   selected?: boolean;
+  /** Prima e ultima riga del giorno: chiudono il riquadro che le raggruppa. */
+  first: boolean;
+  last: boolean;
 };
 
-export function ExpenseRow({ item, onPress, onLongPress, selected }: Props) {
+export function ExpenseRow({ item, onPress, onLongPress, selected, first, last }: Props) {
   const scheme = useColorScheme() ?? 'light';
   const colors = Colors[scheme];
-  const when = parseLocalDateTime(item.occurredAt);
+  // La data è già nell'intestazione del giorno: qui basta l'ora. La nota va per ultima, così se è lunga non la nasconde.
+  const detail = [item.categoryName, formatTimeHHmm(parseLocalDateTime(item.occurredAt)), item.note]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Pressable
@@ -27,11 +33,9 @@ export function ExpenseRow({ item, onPress, onLongPress, selected }: Props) {
       accessibilityState={selected === undefined ? undefined : { checked: selected }}
       style={[
         styles.row,
-        {
-          backgroundColor: colors.card,
-          borderColor: selected ? colors.accent : colors.border,
-          borderWidth: selected ? 2 : 1,
-        },
+        { backgroundColor: colors.card, borderColor: colors.border },
+        first && styles.first,
+        last && styles.last,
       ]}
     >
       {selected !== undefined ? (
@@ -44,16 +48,13 @@ export function ExpenseRow({ item, onPress, onLongPress, selected }: Props) {
             },
           ]}
         >
-          {selected ? <Text style={styles.checkMark}>✓</Text> : null}
+          {selected ? <Text style={[styles.checkMark, { color: colors.card }]}>✓</Text> : null}
         </View>
       ) : null}
       <View style={styles.main}>
-        <Text style={[styles.cat, { color: colors.text }]}>
-          {item.categoryName} · {item.subcategoryName}
-        </Text>
-        <Text style={[styles.meta, { color: colors.muted }]}>
-          {formatDateIt(when)} {formatTimeHHmm(when)}
-          {item.note ? ` · ${item.note}` : ''}
+        <Text style={[styles.title, { color: colors.text }]}>{item.subcategoryName}</Text>
+        <Text numberOfLines={1} style={[styles.meta, { color: colors.muted }]}>
+          {detail}
         </Text>
       </View>
       <Text style={[styles.amount, { color: colors.text }]}>{formatEuroFromCents(item.amountCents)}</Text>
@@ -63,14 +64,24 @@ export function ExpenseRow({ item, onPress, onLongPress, selected }: Props) {
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: 64,
+    minHeight: 56,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingVertical: 8,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  first: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+  },
+  last: {
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
   },
   check: {
     width: 24,
@@ -81,20 +92,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkMark: {
-    color: '#fff',
     fontSize: 14,
     fontWeight: '700',
   },
   main: {
     flex: 1,
-    gap: 4,
+    gap: 2,
   },
-  cat: {
-    fontSize: 16,
+  title: {
+    fontSize: 15,
     fontWeight: '600',
   },
   meta: {
-    fontSize: 13,
+    fontSize: 12,
   },
   amount: {
     fontSize: 16,

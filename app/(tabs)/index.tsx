@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -8,6 +8,8 @@ import { AddMenu } from '@/src/components/AddMenu';
 import { ExpenseRow } from '@/src/components/ExpenseRow';
 import { FilterSummary } from '@/src/components/FilterSummary';
 import { deleteExpenses } from '@/src/data/expenseRepository';
+import { groupByDay } from '@/src/domain/groupByDay';
+import { formatEuroFromCents } from '@/src/domain/money';
 import type { ExpenseFilter } from '@/src/domain/types';
 import { useAppDb } from '@/src/hooks/useAppDb';
 import { useCatalogoCategorie } from '@/src/hooks/useCategorie';
@@ -33,6 +35,7 @@ export default function SpeseScreen() {
   );
 
   const { items, totalCents, loading, error } = useSpese(filter);
+  const days = groupByDay(items);
   const db = useAppDb();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
@@ -129,8 +132,9 @@ export default function SpeseScreen() {
       {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
       {loading ? <ActivityIndicator color={colors.accent} /> : null}
 
-      <FlatList
-        data={items}
+      <SectionList
+        sections={days}
+        stickySectionHeadersEnabled={false}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
@@ -147,9 +151,17 @@ export default function SpeseScreen() {
           )
         }
         extraData={selectedIds}
-        renderItem={({ item }) => (
+        renderSectionHeader={({ section }) => (
+          <View style={styles.dayHeader}>
+            <Text style={[styles.dayText, { color: colors.muted }]}>{section.title}</Text>
+            <Text style={[styles.dayText, { color: colors.muted }]}>{formatEuroFromCents(section.totalCents)}</Text>
+          </View>
+        )}
+        renderItem={({ item, index, section }) => (
           <ExpenseRow
             item={item}
+            first={index === 0}
+            last={index === section.data.length - 1}
             selected={selecting ? selectedIds.has(item.id) : undefined}
             onPress={() => (selecting ? toggle(item.id) : router.push(`/spese/${item.id}`))}
             onLongPress={() => toggle(item.id)}
@@ -197,8 +209,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   list: {
-    gap: 8,
     paddingBottom: 96,
+  },
+  dayHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  dayText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   fab: {
     position: 'absolute',
