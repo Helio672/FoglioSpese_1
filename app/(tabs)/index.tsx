@@ -23,6 +23,11 @@ export default function SpeseScreen() {
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
   const catalog = useCatalogoCategorie();
+  // La categoria filtrata può essere sparita (spostata sotto un'altra o eliminata).
+  if (categoryId && !catalog.loading && !catalog.items.some((c) => c.id === categoryId)) {
+    setCategoryId('');
+    setSubcategoryId('');
+  }
   const monthsWithExpenses = useMesiConSpese();
 
   const filter = useMemo<ExpenseFilter>(

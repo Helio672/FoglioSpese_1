@@ -13,7 +13,15 @@ import {
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { NamePromptModal } from '@/src/components/NamePromptModal';
-import { createCategory, deleteCategory, updateCategory } from '@/src/data/categoryRepository';
+import { SelectField } from '@/src/components/SelectField';
+import {
+  createCategory,
+  deleteCategory,
+  moveCategoryUnder,
+  updateCategory,
+} from '@/src/data/categoryRepository';
+import { countExpensesForCategory } from '@/src/data/expenseRepository';
+import { moveCategoryMessage } from '@/src/domain/moveCategory';
 import type { Category } from '@/src/domain/types';
 import { useAppDb } from '@/src/hooks/useAppDb';
 import { useCatalogoCategorie } from '@/src/hooks/useCategorie';
@@ -65,6 +73,35 @@ export default function CategorieScreen() {
         },
       ],
     );
+  }
+
+  async function handleMove(source: Category, targetId: string) {
+    const target = categories.find((category) => category.id === targetId);
+    if (!target) {
+      return;
+    }
+    const fail = (err: unknown) =>
+      Alert.alert('Impossibile spostare', err instanceof Error ? err.message : 'Operazione non riuscita.');
+    try {
+      const message = moveCategoryMessage(
+        source.name,
+        target.name,
+        await countExpensesForCategory(db, source.id),
+        subs.filter((sub) => sub.categoryId === source.id).map((sub) => sub.name),
+      );
+      Alert.alert('Sposta categoria', message, [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Sposta',
+          style: 'destructive',
+          onPress: () => {
+            moveCategoryUnder(db, source.id, target.id).catch(fail);
+          },
+        },
+      ]);
+    } catch (err) {
+      fail(err);
+    }
   }
 
   async function handleModalConfirm(name: string) {
@@ -128,6 +165,32 @@ export default function CategorieScreen() {
                   <Text style={[styles.actionText, { color: colors.accent }]}>Rinomina</Text>
                 </Pressable>
                 <View style={[styles.btnDivider, { backgroundColor: colors.border }]} />
+                {categories.length > 1 ? (
+                  <>
+                    <View style={styles.actionSlot}>
+                      <SelectField
+                        label={`Sposta "${item.name}" sotto`}
+                        selectedValue=""
+                        onValueChange={(targetId) => {
+                          void handleMove(item, targetId);
+                        }}
+                        options={categories
+                          .filter((category) => category.id !== item.id)
+                          .map((category) => ({ label: category.name, value: category.id }))}
+                        renderTrigger={(open) => (
+                          <Pressable
+                            onPress={open}
+                            style={styles.moveBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Sposta categoria ${item.name} sotto un'altra`}>
+                            <Text style={[styles.actionText, { color: colors.accent }]}>Sposta sotto…</Text>
+                          </Pressable>
+                        )}
+                      />
+                    </View>
+                    <View style={[styles.btnDivider, { backgroundColor: colors.border }]} />
+                  </>
+                ) : null}
                 <Pressable
                   onPress={() => handleDelete(item)}
                   style={styles.actionBtn}
@@ -223,6 +286,14 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionSlot: {
+    flex: 1,
+  },
+  moveBtn: {
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
