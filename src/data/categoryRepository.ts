@@ -3,7 +3,7 @@ import { asc, eq } from 'drizzle-orm';
 import { countExpensesForCategory, countExpensesForSubcategory } from '@/src/data/expenseRepository';
 import type { AppDatabase } from '@/src/db/types';
 import { notifyDbChanged } from '@/src/db/events';
-import { categories, subcategories } from '@/src/db/schema';
+import { categories, expenses, subcategories } from '@/src/db/schema';
 import type { Category, Subcategory } from '@/src/domain/types';
 
 function newId(prefix: string): string {
@@ -99,5 +99,49 @@ export async function deleteSubcategory(db: AppDatabase, id: string): Promise<vo
     throw new Error('Non puoi eliminare una sottocategoria che ha delle spese.');
   }
   await db.delete(subcategories).where(eq(subcategories.id, id));
+  notifyDbChanged();
+}
+
+/**
+ * Trasforma la Categoria `sourceId` in una Sottocategoria di `targetId` con lo stesso nome
+ * (riusata se esiste già) e ci sposta le sue Spese. Le vecchie Sottocategorie vengono eliminate:
+ * i livelli sono solo due, quindi quella suddivisione si perde.
+ */
+export async function moveCategoryUnder(db: AppDatabase, sourceId: string, targetId: string): Promise<void> {
+  if (sourceId === targetId) {
+    throw new Error('Scegli una categoria diversa.');
+  }
+
+  db.transaction((tx) => {
+    const source = tx.select().from(categories).where(eq(categories.id, sourceId)).get();
+    const target = tx.select().from(categories).where(eq(categories.id, targetId)).get();
+    if (!source || !target) {
+      throw new Error('Categoria non trovata.');
+    }
+
+    const siblings = tx.select().from(subcategories).where(eq(subcategories.categoryId, targetId)).all();
+    const sameName = siblings.find(
+      (sub) => sub.name.trim().toLowerCase() === source.name.trim().toLowerCase(),
+    );
+    const subcategoryId = sameName?.id ?? newId('sub');
+    if (!sameName) {
+      tx.insert(subcategories)
+        .values({
+          id: subcategoryId,
+          categoryId: targetId,
+          name: source.name,
+          sortOrder: Math.max(-1, ...siblings.map((sub) => sub.sortOrder)) + 1,
+        })
+        .run();
+    }
+
+    tx.update(expenses)
+      .set({ categoryId: targetId, subcategoryId, updatedAt: new Date().toISOString() })
+      .where(eq(expenses.categoryId, sourceId))
+      .run();
+    tx.delete(subcategories).where(eq(subcategories.categoryId, sourceId)).run();
+    tx.delete(categories).where(eq(categories.id, sourceId)).run();
+  });
+
   notifyDbChanged();
 }
